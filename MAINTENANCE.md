@@ -248,7 +248,17 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
    übersprungen). Kern: AccountParser.setAccountNameSuffix, TextParserService.saveBulkAccounts-Überladung,
    ParseMultipleAccountUI.resolveVpnNameSuffix, UiptUtils.getUniqueNameFromUrl(url, suffix).
 
-## Aktuell offene Punkte / ToDos
+21. **Verify-Verbesserung 0.1.14 (Teil a) — Kategorie „Expired (API)“ (Version 0.1.14):** Xtream-Konten,
+   deren player_api mit auth=0 antwortet, ABER user_info mit exp_date oder status=expired liefert, werden
+   im Verify nicht mehr als „Result: Invalid“ mit Lösch-Empfehlung geführt, sondern als eigene Kategorie
+   „Expired (API)“ (Gnadenfrist-Fall: API meldet abgelaufen, Streams laufen oft noch). Neues Feld `expired`
+   am CredentialCheck-Record; errorCategory ergänzt („[expired (api)]“ → „Expired (API)“);
+   ProgressDialog.adviceForCategory mit eigenem Tooltip (verifyAdviceExpired: Empfehlung, vor dem Löschen
+   den Stream zu testen — KEIN Delete-Tooltip). Log-Zeile über manageResultExpiredApi („Result: [EXPIRED (API)]“).
+   i18n: neue Keys manageResultExpiredApi + verifyAdviceExpired in messages.properties, _en, _en_GB, _de_DE
+   (UTF-8, Doppelpunkte escaped, Em-Dash direkt; keine bestehenden Zeilen geändert). Balken-Segment bleibt
+   rot (Login abgelehnt); Löschen weiterhin nur manuell über Checkboxen. Kern: AccountVerificationService
+   (isXtremeExpiredAccount, CredentialCheck.expired), AccountListUI Verify-Zweig, ProgressDialog.adviceForCategory.
 
 - [x] Feature-Wunsch 1: Pin 1–5 mit Unterreitern im Account-Tab — umgesetzt in 0.1.12,
       vom Nutzer bestätigt (inkl. Fix: Pin-Reiterleiste bleibt beim Öffnen eines Accounts sichtbar)
@@ -263,11 +273,9 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
 - [ ] Repo ist ein öffentlicher Fork; Privatstellung nur über GitHub-Support („detach fork") möglich —
       bewusst vorerst akzeptiert (Nutzer-Entscheidung, „Option 2")
 - [ ] Artifact-Aufbewahrung aktuell 1 Tag — auf Wunsch erhöhen
-- [ ] GEPLANT (nächste Sitzung, 0.1.14): Verify-Verbesserung in 3 Bausteinen — (a) Xtream-Konten mit
-      auth=0 + exp_date/status=expired als eigene Kategorie „Expired (API)“ statt „Result: Invalid“
-      (Gnadenfrist-Fall: API meldet abgelaufen, Streams laufen oft noch — kein Lösch-Hinweis);
+- [ ] GEPLANT (0.1.14): Verify-Verbesserung in 3 Bausteinen — (a) ERLEDIGT (Eintrag 21);
       (b) Parallelisierung max. 5 Worker, nie 2 Tests gleichzeitig auf denselben Server (Vorbild:
-      sp_checker, geekofick/sp_checker, app/window.py kick_off/_server_key, Thread-sicherer Balken);
+      sp_checker, geekofix/sp_checker, app/window.py kick_off/_server_key, Thread-sicherer Balken);
       (c) echter Stream-Test: bei abgelehntem Login ersten Live-Kanal öffnen, ~2 KB lesen
       (Vorbild sp_checker stream_test_one; Xtream via buildXtremeStreamUrl, Stalker via
       StalkerPortalPlayerService create_link mit Fallback) → Stufen Valid / Streams active (expired) /
