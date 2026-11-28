@@ -744,6 +744,11 @@ public class AccountListUI extends HBox {
                         } else if (check.valid()) {
                             progressDialog.addResult(true);
                             progressDialog.addProgressText(I18n.tr("manageResultValid"));
+                        } else if (check.expired()) {
+                            progressDialog.addResult(false);
+                            progressDialog.addProgressText(I18n.tr("manageResultExpiredApi"));
+                            progressDialog.addProblemEntry(account, check.label(), I18n.tr("manageResultExpiredApi"),
+                                    AccountVerificationService.errorCategory(I18n.tr("manageResultExpiredApi")));
                         } else {
                             progressDialog.addResult(false);
                             progressDialog.addProgressText(I18n.tr("manageResultInvalid"));

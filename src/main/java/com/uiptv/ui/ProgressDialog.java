@@ -310,6 +310,7 @@ public class ProgressDialog extends Stage {
     private String adviceForCategory(String category) {
         return switch (category) {
             case "Result: Invalid" -> I18n.tr("verifyAdviceDelete");
+            case "Expired (API)" -> I18n.tr("verifyAdviceExpired");
             case "HTTP 401" -> I18n.tr("verifyAdviceDelete");
             case "HTTP 403" -> I18n.tr("verifyAdviceVpn");
             case "Network unreachable" -> I18n.tr("verifyAdviceWait");

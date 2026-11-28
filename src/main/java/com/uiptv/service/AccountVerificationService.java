@@ -45,6 +45,9 @@ public class AccountVerificationService {
             return httpMatcher.group().toUpperCase(Locale.ROOT);
         }
         String normalized = message.toLowerCase(Locale.ROOT);
+        if (normalized.contains("[expired (api)]")) {
+            return "Expired (API)";
+        }
         if (normalized.contains("[invalid]")) {
             return "Result: Invalid";
         }
@@ -70,11 +73,11 @@ public class AccountVerificationService {
         return message;
     }
 
-    public record CredentialCheck(String label, boolean valid, boolean serverError, boolean skipped, String errorMessage,
-                                   String expireDate, String accountStatus) {
+    public record CredentialCheck(String label, boolean valid, boolean expired, boolean serverError, boolean skipped,
+                                   String errorMessage, String expireDate, String accountStatus) {
 
         public static CredentialCheck skipped(String label) {
-            return new CredentialCheck(label, false, false, true, null, "", "");
+            return new CredentialCheck(label, false, false, false, true, null, "", "");
         }
     }
 
@@ -127,13 +130,13 @@ public class AccountVerificationService {
             account.setMacAddress(mac);
             HandshakeService.getInstance().connect(account);
             if (account.isNotConnected()) {
-                return new CredentialCheck(mac, false, false, false, null, expireDate, status);
+                return new CredentialCheck(mac, false, false, false, false, null, expireDate, status);
             }
             String jsonCategories = FetchAPI.fetch(stalkerCategoryParams(account.getAction()), account, VERIFY_REQUEST_OPTIONS);
             boolean valid = !CategoryService.getInstance().parseCategories(jsonCategories, false).isEmpty();
-            return new CredentialCheck(mac, valid, false, false, null, expireDate, status);
+            return new CredentialCheck(mac, valid, false, false, false, null, expireDate, status);
         } catch (Exception e) {
-            return new CredentialCheck(mac, false, true, false, rootMessage(e), expireDate, status);
+            return new CredentialCheck(mac, false, false, true, false, rootMessage(e), expireDate, status);
         } finally {
             account.setMacAddress(originalMac);
         }
@@ -154,22 +157,33 @@ public class AccountVerificationService {
                 account.setPassword(entry.password());
                 JSONObject userInfo = XtremeParser.fetchUserInfo(account, VERIFY_REQUEST_OPTIONS);
                 boolean valid = userInfo != null && !"0".equals(userInfo.optString("auth"));
+                boolean expired = !valid && isXtremeExpiredAccount(userInfo);
                 String expireDate = formatExpireDate(userInfo == null ? null : userInfo.optString("exp_date", ""));
                 String status = resolveXtreamStatus(userInfo);
                 returnXtremeCredentials(account, originalUsername, originalPassword);
-                checks.add(new CredentialCheck(label, valid, false, false, null, expireDate, status));
+                checks.add(new CredentialCheck(label, valid, expired, false, false, null, expireDate, status));
             } catch (Exception e) {
                 returnXtremeCredentials(account, originalUsername, originalPassword);
                 String message = rootMessage(e);
                 if (message.contains("HTTP 401") || message.contains("HTTP 403")) {
-                    checks.add(new CredentialCheck(label, false, false, false, null, "Unknown", "unknown"));
+                    checks.add(new CredentialCheck(label, false, false, false, false, null, "Unknown", "unknown"));
                 } else {
-                    checks.add(new CredentialCheck(label, false, true, false, message, "Unknown", "unknown"));
+                    checks.add(new CredentialCheck(label, false, false, true, false, message, "Unknown", "unknown"));
                     markServerFailed(account);
                 }
             }
         }
         return checks;
+    }
+
+    private boolean isXtremeExpiredAccount(JSONObject userInfo) {
+        if (userInfo == null) {
+            return false;
+        }
+        String expDate = userInfo.optString("exp_date", "");
+        boolean hasExpDate = !expDate.isBlank() && !"null".equals(expDate) && !"0".equals(expDate);
+        boolean statusExpired = "expired".equalsIgnoreCase(userInfo.optString("status", ""));
+        return hasExpDate || statusExpired;
     }
 
     private boolean isServerKnownFailed(Account account) {
