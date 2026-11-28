@@ -452,6 +452,7 @@ public class ManageAccountUI extends VBox {
         }
 
         ProgressDialog progressDialog = new ProgressDialog((Stage) getScene().getWindow());
+        progressDialog.setStreamTestVisible(false);
         progressDialog.show();
 
         AtomicBoolean stopRequested = new AtomicBoolean(false);

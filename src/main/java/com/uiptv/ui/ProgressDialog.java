@@ -13,6 +13,7 @@ import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
@@ -58,6 +59,7 @@ public class ProgressDialog extends Stage {
     private final Button cancelButton = new Button(I18n.tr("autoCancel"));
     private final Button stopButton = new Button(I18n.tr("autoStop"));
     private final ComboBox<String> delayDropdown = new ComboBox<>();
+    private final CheckBox streamTestCheckBox = new CheckBox();
     
     // Pause Widget Components
     private final HBox pauseWidget = new HBox(10);
@@ -88,6 +90,8 @@ public class ProgressDialog extends Stage {
         // Delay Dropdown
         delayDropdown.setItems(FXCollections.observableArrayList("1 sec", "5 secs", "10 secs", "30 secs", "1 min", "10 mins", "30 mins"));
         delayDropdown.setValue("10 secs");
+        streamTestCheckBox.setText(I18n.tr("verifyStreamTestCheckbox"));
+        streamTestCheckBox.setSelected(true);
 
         // Pause Widget
         Circle clockFace = new Circle(12);
@@ -105,7 +109,7 @@ public class ProgressDialog extends Stage {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        bottomBar.getChildren().addAll(pauseWidget, new Label(I18n.tr("autoDelay")), delayDropdown, stopButton, spacer, cancelButton);
+        bottomBar.getChildren().addAll(pauseWidget, new Label(I18n.tr("autoDelay")), delayDropdown, streamTestCheckBox, stopButton, spacer, cancelButton);
 
         // Server Status Pane (hidden until the first server error is reported)
         statusContainer.getStyleClass().add("log-message-container");
@@ -138,6 +142,15 @@ public class ProgressDialog extends Stage {
         if (value != null && delayDropdown.getItems().contains(value)) {
             delayDropdown.setValue(value);
         }
+    }
+
+    public boolean isStreamTestSelected() {
+        return streamTestCheckBox.isSelected();
+    }
+
+    public void setStreamTestVisible(boolean visible) {
+        streamTestCheckBox.setVisible(visible);
+        streamTestCheckBox.setManaged(visible);
     }
 
     public long getSelectedDelayMillis() {
@@ -312,6 +325,7 @@ public class ProgressDialog extends Stage {
             case "Result: Invalid" -> I18n.tr("verifyAdviceDelete");
             case "Expired (API)" -> I18n.tr("verifyAdviceExpired");
             case "HTTP 429" -> I18n.tr("verifyAdviceRateLimit");
+            case "Streams active (expired)" -> I18n.tr("verifyAdviceStreamsActive");
             case "HTTP 401" -> I18n.tr("verifyAdviceDelete");
             case "HTTP 403" -> I18n.tr("verifyAdviceVpn");
             case "Network unreachable" -> I18n.tr("verifyAdviceWait");

@@ -3,6 +3,8 @@ package com.uiptv.service;
 import com.uiptv.model.Account;
 import com.uiptv.model.AccountInfo;
 import com.uiptv.model.AccountStatus;
+import com.uiptv.model.Channel;
+import com.uiptv.model.PlayerResponse;
 import com.uiptv.ui.AccountInfoUiUtil;
 import com.uiptv.ui.XtremeParser;
 import com.uiptv.util.AccountType;
@@ -11,8 +13,10 @@ import com.uiptv.util.HttpUtil;
 import com.uiptv.util.StringUtils;
 import com.uiptv.util.UiptUtils;
 import com.uiptv.util.XtremeCredentialsJson;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Locale;
@@ -29,8 +33,14 @@ import static com.uiptv.model.Account.AccountAction.itv;
 
 public class AccountVerificationService {
     private static final int VERIFY_TIMEOUT_SECONDS = 10;
+    private static final int STREAM_TEST_CONNECT_TIMEOUT_SECONDS = 6;
+    private static final int STREAM_TEST_RESPONSE_TIMEOUT_SECONDS = 5;
+    private static final int STREAM_TEST_READ_BYTES = 2048;
     private static final HttpUtil.RequestOptions VERIFY_REQUEST_OPTIONS =
             new HttpUtil.RequestOptions(true, true, VERIFY_TIMEOUT_SECONDS, VERIFY_TIMEOUT_SECONDS, VERIFY_TIMEOUT_SECONDS);
+    private static final HttpUtil.RequestOptions STREAM_TEST_REQUEST_OPTIONS =
+            new HttpUtil.RequestOptions(true, false, STREAM_TEST_CONNECT_TIMEOUT_SECONDS, STREAM_TEST_CONNECT_TIMEOUT_SECONDS,
+                    STREAM_TEST_RESPONSE_TIMEOUT_SECONDS);
     private final List<String> failedServers = new ArrayList<>();
 
 
@@ -45,6 +55,9 @@ public class AccountVerificationService {
             return httpMatcher.group().toUpperCase(Locale.ROOT);
         }
         String normalized = message.toLowerCase(Locale.ROOT);
+        if (normalized.contains("[streams active (expired)]")) {
+            return "Streams active (expired)";
+        }
         if (normalized.contains("[expired (api)]")) {
             return "Expired (API)";
         }
@@ -73,11 +86,11 @@ public class AccountVerificationService {
         return message;
     }
 
-    public record CredentialCheck(String label, boolean valid, boolean expired, boolean serverError, boolean skipped,
-                                   String errorMessage, String expireDate, String accountStatus) {
+    public record CredentialCheck(String label, boolean valid, boolean expired, boolean streamsActive, boolean serverError,
+                                   boolean skipped, String errorMessage, String expireDate, String accountStatus) {
 
         public static CredentialCheck skipped(String label) {
-            return new CredentialCheck(label, false, false, false, true, null, "", "");
+            return new CredentialCheck(label, false, false, false, false, true, null, "", "");
         }
     }
 
@@ -86,11 +99,15 @@ public class AccountVerificationService {
     }
 
     public List<CredentialCheck> verifyAccount(Account account) {
+        return verifyAccount(account, false);
+    }
+
+    public List<CredentialCheck> verifyAccount(Account account, boolean withStreamTest) {
         if (account.getType() == AccountType.STALKER_PORTAL) {
-            return verifyStalkerAccount(account);
+            return verifyStalkerAccount(account, withStreamTest);
         }
         if (account.getType() == AccountType.XTREME_API) {
-            return verifyXtremeAccount(account);
+            return verifyXtremeAccount(account, withStreamTest);
         }
         return List.of();
     }
@@ -105,7 +122,7 @@ public class AccountVerificationService {
         return 0;
     }
 
-    private List<CredentialCheck> verifyStalkerAccount(Account account) {
+    private List<CredentialCheck> verifyStalkerAccount(Account account, boolean withStreamTest) {
         AccountInfo info = AccountInfoService.getInstance().getByAccountId(account.getDbId());
         String expireDate = formatExpireDate(info != null ? info.getExpireDate() : null);
         String status = info != null && info.getAccountStatus() != null ? info.getAccountStatus().toDisplay() : "unknown";
@@ -115,7 +132,7 @@ public class AccountVerificationService {
                 checks.add(CredentialCheck.skipped(mac));
                 continue;
             }
-            CredentialCheck check = verifyStalkerMac(account, mac, expireDate, status);
+            CredentialCheck check = verifyStalkerMac(account, mac, expireDate, status, withStreamTest);
             checks.add(check);
             if (check.serverError() && !isRateLimited(check.errorMessage())) {
                 markServerFailed(account);
@@ -124,25 +141,27 @@ public class AccountVerificationService {
         return checks;
     }
 
-    private CredentialCheck verifyStalkerMac(Account account, String mac, String expireDate, String status) {
+    private CredentialCheck verifyStalkerMac(Account account, String mac, String expireDate, String status, boolean withStreamTest) {
         String originalMac = account.getMacAddress();
         try {
             account.setMacAddress(mac);
             HandshakeService.getInstance().connect(account);
             if (account.isNotConnected()) {
-                return new CredentialCheck(mac, false, false, false, false, null, expireDate, status);
+                boolean streamsActive = withStreamTest && testStalkerStream(account);
+                return new CredentialCheck(mac, false, false, streamsActive, false, false, null, expireDate, status);
             }
             String jsonCategories = FetchAPI.fetch(stalkerCategoryParams(account.getAction()), account, VERIFY_REQUEST_OPTIONS);
             boolean valid = !CategoryService.getInstance().parseCategories(jsonCategories, false).isEmpty();
-            return new CredentialCheck(mac, valid, false, false, false, null, expireDate, status);
+            boolean streamsActive = !valid && withStreamTest && testStalkerStream(account);
+            return new CredentialCheck(mac, valid, false, streamsActive, false, false, null, expireDate, status);
         } catch (Exception e) {
-            return new CredentialCheck(mac, false, false, true, false, rootMessage(e), expireDate, status);
+            return new CredentialCheck(mac, false, false, false, true, false, rootMessage(e), expireDate, status);
         } finally {
             account.setMacAddress(originalMac);
         }
     }
 
-    private List<CredentialCheck> verifyXtremeAccount(Account account) {
+    private List<CredentialCheck> verifyXtremeAccount(Account account, boolean withStreamTest) {
         List<CredentialCheck> checks = new ArrayList<>();
         for (XtremeCredentialsJson.Entry entry : xtremeCredentials(account)) {
             String label = entry.username() + ":" + entry.password();
@@ -158,19 +177,21 @@ public class AccountVerificationService {
                 JSONObject userInfo = XtremeParser.fetchUserInfo(account, VERIFY_REQUEST_OPTIONS);
                 boolean valid = userInfo != null && !"0".equals(userInfo.optString("auth"));
                 boolean expired = !valid && isXtremeExpiredAccount(userInfo);
+                boolean streamsActive = !valid && withStreamTest && testXtremeStream(account);
                 String expireDate = formatExpireDate(userInfo == null ? null : userInfo.optString("exp_date", ""));
                 String status = resolveXtreamStatus(userInfo);
                 returnXtremeCredentials(account, originalUsername, originalPassword);
-                checks.add(new CredentialCheck(label, valid, expired, false, false, null, expireDate, status));
+                checks.add(new CredentialCheck(label, valid, expired, streamsActive, false, false, null, expireDate, status));
             } catch (Exception e) {
                 returnXtremeCredentials(account, originalUsername, originalPassword);
                 String message = rootMessage(e);
                 if (message.contains("HTTP 401") || message.contains("HTTP 403")) {
-                    checks.add(new CredentialCheck(label, false, false, false, false, null, "Unknown", "unknown"));
+                    boolean streamsActive = withStreamTest && testXtremeStreamWithCredentials(account, entry);
+                    checks.add(new CredentialCheck(label, false, false, streamsActive, false, false, null, "Unknown", "unknown"));
                 } else if (isRateLimited(message)) {
-                    checks.add(new CredentialCheck(label, false, false, true, false, message, "Unknown", "unknown"));
+                    checks.add(new CredentialCheck(label, false, false, false, true, false, message, "Unknown", "unknown"));
                 } else {
-                    checks.add(new CredentialCheck(label, false, false, true, false, message, "Unknown", "unknown"));
+                    checks.add(new CredentialCheck(label, false, false, false, true, false, message, "Unknown", "unknown"));
                     markServerFailed(account);
                 }
             }
@@ -190,6 +211,121 @@ public class AccountVerificationService {
 
     private static boolean isRateLimited(String message) {
         return message != null && message.contains("HTTP 429");
+    }
+
+    private boolean testXtremeStreamWithCredentials(Account account, XtremeCredentialsJson.Entry entry) {
+        String originalUsername = account.getUsername();
+        String originalPassword = account.getPassword();
+        try {
+            account.setUsername(entry.username());
+            account.setPassword(entry.password());
+            return testXtremeStream(account);
+        } finally {
+            returnXtremeCredentials(account, originalUsername, originalPassword);
+        }
+    }
+
+    private boolean testXtremeStream(Account account) {
+        Account.AccountAction originalAction = account.getAction();
+        try {
+            account.setAction(itv);
+            List<Channel> channels = XtremeParser.parseAllChannels(account);
+            if (channels.isEmpty()) {
+                return false;
+            }
+            String streamUrl = channels.get(0).getCmd();
+            if (StringUtils.isBlank(streamUrl)) {
+                return false;
+            }
+            return deliversStreamData(streamUrl, null);
+        } catch (Exception _) {
+            return false;
+        } finally {
+            account.setAction(originalAction);
+        }
+    }
+
+    private boolean testStalkerStream(Account account) {
+        try {
+            Channel channel = firstStalkerLiveChannel(account);
+            if (channel == null || StringUtils.isBlank(channel.getCmd())) {
+                return false;
+            }
+            String streamUrl = resolveStalkerStreamUrl(account, channel);
+            if (StringUtils.isBlank(streamUrl)) {
+                return false;
+            }
+            Map<String, String> headers = new HashMap<>();
+            String referer = StringUtils.isBlank(account.getServerPortalUrl()) ? account.getUrl() : account.getServerPortalUrl();
+            if (StringUtils.isNotBlank(referer)) {
+                headers.put("Referer", referer);
+            }
+            return deliversStreamData(streamUrl, headers);
+        } catch (Exception _) {
+            return false;
+        }
+    }
+
+    private Channel firstStalkerLiveChannel(Account account) {
+        Map<String, String> params = new HashMap<>();
+        params.put("type", Account.AccountAction.itv.name());
+        params.put("action", "get_all_channels");
+        params.put("JsHttpRequest", new Date().getTime() + "-xml");
+        String json = FetchAPI.fetch(params, account, VERIFY_REQUEST_OPTIONS);
+        JSONObject root = new JSONObject(json);
+        JSONObject js = root.optJSONObject("js", root);
+        JSONArray data = js != null ? js.optJSONArray("data") : null;
+        if (data == null || data.length() == 0) {
+            return null;
+        }
+        JSONObject first = data.optJSONObject(0);
+        if (first == null) {
+            return null;
+        }
+        return new Channel(String.valueOf(first.opt("id")), first.optString("name"), first.optString("number"),
+                first.optString("cmd"), first.optString("cmd_1"), first.optString("cmd_2"), first.optString("cmd_3"),
+                null, 0, 0, 0, null, null, null, null, null);
+    }
+
+    private String resolveStalkerStreamUrl(Account account, Channel channel) {
+        try {
+            PlayerResponse response = new StalkerPortalPlayerService().get(account, channel, "", null, null);
+            if (response != null && StringUtils.isNotBlank(response.getUrl())) {
+                return response.getUrl();
+            }
+        } catch (Exception _) {
+            // create_link failed; fall back to the plain channel cmd below.
+        }
+        String cmd = channel.getCmd();
+        if (cmd != null && cmd.toLowerCase(Locale.ROOT).startsWith("ffmpeg ")) {
+            cmd = cmd.substring(7).trim();
+        }
+        return cmd;
+    }
+
+    private boolean deliversStreamData(String streamUrl, Map<String, String> headers) {
+        HttpUtil.StreamResult streamResult = null;
+        try {
+            streamResult = HttpUtil.openStream(streamUrl, headers, "GET", null, STREAM_TEST_REQUEST_OPTIONS);
+            int statusCode = streamResult.statusCode();
+            if (statusCode != 200 && statusCode != 206) {
+                return false;
+            }
+            InputStream stream = streamResult.bodyStream();
+            byte[] buffer = new byte[STREAM_TEST_READ_BYTES];
+            int read = stream.read(buffer);
+            return read >= 1;
+        } catch (Exception _) {
+            return false;
+        } finally {
+            if (streamResult != null) {
+                try {
+                    streamResult.close();
+                } catch (Exception _) {
+                    // Ignore close failures; the test result is already determined.
+                }
+            }
+        }
     }
 
     private synchronized boolean isServerKnownFailed(Account account) {

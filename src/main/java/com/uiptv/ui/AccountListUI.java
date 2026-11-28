@@ -714,6 +714,7 @@ public class AccountListUI extends HBox {
         progressDialog.show();
 
         AtomicBoolean stopRequested = new AtomicBoolean(false);
+        boolean withStreamTest = progressDialog.isStreamTestSelected();
 
         progressDialog.setOnDeleteSelectedAccounts(this::deleteVerifiedAccounts);
 
@@ -722,7 +723,7 @@ public class AccountListUI extends HBox {
             protected Void call() {
                 int totalChecks = accounts.stream().mapToInt(verificationService::checkCount).sum();
                 progressDialog.setTotal(Math.max(totalChecks, 1));
-                runParallelVerification(accounts, verificationService, progressDialog, stopRequested);
+                runParallelVerification(accounts, verificationService, progressDialog, stopRequested, withStreamTest);
                 return null;
             }
         };
@@ -768,7 +769,7 @@ public class AccountListUI extends HBox {
     private static final int MAX_PARALLEL_VERIFICATIONS = 5;
 
     private void runParallelVerification(List<Account> accounts, AccountVerificationService verificationService,
-                                         ProgressDialog progressDialog, AtomicBoolean stopRequested) {
+                                         ProgressDialog progressDialog, AtomicBoolean stopRequested, boolean withStreamTest) {
         Map<Account, Integer> positions = new IdentityHashMap<>();
         for (int index = 0; index < accounts.size(); index++) {
             positions.put(accounts.get(index), index);
@@ -793,7 +794,7 @@ public class AccountListUI extends HBox {
                         }
                         try {
                             verifyAccountChecks(account, positions.get(account), accounts.size(),
-                                    verificationService, progressDialog, stopRequested);
+                                    verificationService, progressDialog, stopRequested, withStreamTest);
                         } finally {
                             synchronized (lock) {
                                 runningServers.remove(verificationServerKey(account.getUrl()));
@@ -849,10 +850,10 @@ public class AccountListUI extends HBox {
 
     private void verifyAccountChecks(Account account, int accountPosition, int totalAccounts,
                                      AccountVerificationService verificationService, ProgressDialog progressDialog,
-                                     AtomicBoolean stopRequested) {
+                                     AtomicBoolean stopRequested, boolean withStreamTest) {
         progressDialog.addProgressText(I18n.tr("verifyAccountProgress", accountPosition + 1, totalAccounts,
                 account.getAccountName()));
-        List<AccountVerificationService.CredentialCheck> checks = verificationService.verifyAccount(account);
+        List<AccountVerificationService.CredentialCheck> checks = verificationService.verifyAccount(account, withStreamTest);
         for (int checkIndex = 0; checkIndex < checks.size(); checkIndex++) {
             if (isVerificationStopped(stopRequested)) {
                 break;
@@ -873,16 +874,26 @@ public class AccountListUI extends HBox {
             } else if (check.valid()) {
                 progressDialog.addResult(true);
                 progressDialog.addProgressText(I18n.tr("manageResultValid"));
-            } else if (check.expired()) {
+            } else if (check.streamsActive()) {
                 progressDialog.addResult(false);
-                progressDialog.addProgressText(I18n.tr("manageResultExpiredApi"));
-                progressDialog.addProblemEntry(account, check.label(), I18n.tr("manageResultExpiredApi"),
-                        AccountVerificationService.errorCategory(I18n.tr("manageResultExpiredApi")));
+                progressDialog.addProgressText(I18n.tr("verifyStreamTestActive"));
+                progressDialog.addProgressText(I18n.tr("manageResultStreamsActive"));
+                progressDialog.addProblemEntry(account, check.label(), I18n.tr("manageResultStreamsActive"),
+                        AccountVerificationService.errorCategory(I18n.tr("manageResultStreamsActive")));
             } else {
                 progressDialog.addResult(false);
-                progressDialog.addProgressText(I18n.tr("manageResultInvalid"));
-                progressDialog.addProblemEntry(account, check.label(), I18n.tr("manageResultInvalid"),
-                        AccountVerificationService.errorCategory(I18n.tr("manageResultInvalid")));
+                if (withStreamTest) {
+                    progressDialog.addProgressText(I18n.tr("verifyStreamTestDead"));
+                }
+                if (check.expired() && !withStreamTest) {
+                    progressDialog.addProgressText(I18n.tr("manageResultExpiredApi"));
+                    progressDialog.addProblemEntry(account, check.label(), I18n.tr("manageResultExpiredApi"),
+                            AccountVerificationService.errorCategory(I18n.tr("manageResultExpiredApi")));
+                } else {
+                    progressDialog.addProgressText(I18n.tr("manageResultInvalid"));
+                    progressDialog.addProblemEntry(account, check.label(), I18n.tr("manageResultInvalid"),
+                            AccountVerificationService.errorCategory(I18n.tr("manageResultInvalid")));
+                }
             }
             progressDialog.addProgressText(I18n.tr("manageAccountInfoExpireDate") + ": " + check.expireDate());
             progressDialog.addProgressText(I18n.tr("manageAccountInfoStatus") + ": " + check.accountStatus());
