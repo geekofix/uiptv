@@ -260,6 +260,23 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
    rot (Login abgelehnt); Löschen weiterhin nur manuell über Checkboxen. Kern: AccountVerificationService
    (isXtremeExpiredAccount, CredentialCheck.expired), AccountListUI Verify-Zweig, ProgressDialog.adviceForCategory.
 
+    **Teil b) Parallelisierung (max. 5 Server gleichzeitig):** Verify prüft markierte Konten nun mit bis zu
+    5 festen Workern (ExecutorService) statt sequenziell. Konten werden vorab nach SERVER gruppiert (Schlüssel:
+    Hostname kleingeschrieben, Schema/Port ignoriert — wie sp_checker _server_key, AccountListUI.verificationServerKey)
+    und per Round-Robin abgearbeitet: NIE zwei Tests gleichzeitig gegen denselben Server; ein freier Worker rückt
+    immer beim nächsten ANDEREN Server nach (wait/notify-Scheduler, claimNextAccount). Das bestehende Server-Merken
+    (failedServers in AccountVerificationService) gilt weiterhin pro Server und ist jetzt synchronized (Threads).
+    Ist ein Server tot/defekt, werden nur dessen Rest-Konten als „Skipped“ verbucht — alle anderen Server laufen
+    parallel weiter. HTTP 429 (Rate Limit): betroffenes Konto wird als eigene Kategorie „HTTP 429“ verbucht
+    (Tooltip verifyAdviceRateLimit: rate limit, try later — andere Konten nicht betroffen), markiert den Server NICHT
+    als failed, kein automatischer Retry, der Rest läuft weiter. Threadsicherheit: SegmentedProgressBar.currentIndex
+    ist jetzt AtomicInteger (addResult/addErrorResult aus 5 Threads). Log-Zeilen interleaven — deshalb führen die
+    „Verifying (x/n)“-Zeilen jetzt den Kontonamen (neuer Key verifyCheckProgress in messages.properties/_en/_en_GB/_de_DE).
+    Stop/Cancel erreicht alle Worker über das bestehende AtomicBoolean; laufende Checks dürfen auslaufen (max. 10 s).
+    Auto-Scroll (isPinnedToBottom) unverändert; Pause-Uhr zeigt bei parallelen Konten den zuletzt gestarteten Countdown
+    (kosmetisch, jeder Worker pausiert nur zwischen den eigenen Checks). Kern: AccountListUI.runParallelVerification/
+    claimNextAccount/verifyAccountChecks, AccountVerificationService (synchronized, isRateLimited), SegmentedProgressBar.
+
 - [x] Feature-Wunsch 1: Pin 1–5 mit Unterreitern im Account-Tab — umgesetzt in 0.1.12,
       vom Nutzer bestätigt (inkl. Fix: Pin-Reiterleiste bleibt beim Öffnen eines Accounts sichtbar)
 - [x] Doku-Runde: README für den Fork neu geschrieben (Credit an Original-Autor/SPC, Hinweis auf
@@ -273,9 +290,8 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
 - [ ] Repo ist ein öffentlicher Fork; Privatstellung nur über GitHub-Support („detach fork") möglich —
       bewusst vorerst akzeptiert (Nutzer-Entscheidung, „Option 2")
 - [ ] Artifact-Aufbewahrung aktuell 1 Tag — auf Wunsch erhöhen
-- [ ] GEPLANT (0.1.14): Verify-Verbesserung in 3 Bausteinen — (a) ERLEDIGT (Eintrag 21);
-      (b) Parallelisierung max. 5 Worker, nie 2 Tests gleichzeitig auf denselben Server (Vorbild:
-      sp_checker, geekofix/sp_checker, app/window.py kick_off/_server_key, Thread-sicherer Balken);
+- [ ] GEPLANT (0.1.14): Verify-Verbesserung in 3 Bausteinen — (a) ERLEDIGT (Eintrag 21),
+      (b) ERLEDIGT (Eintrag 21 Teil b);
       (c) echter Stream-Test: bei abgelehntem Login ersten Live-Kanal öffnen, ~2 KB lesen
       (Vorbild sp_checker stream_test_one; Xtream via buildXtremeStreamUrl, Stalker via
       StalkerPortalPlayerService create_link mit Fallback) → Stufen Valid / Streams active (expired) /
