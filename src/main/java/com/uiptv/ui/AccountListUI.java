@@ -35,7 +35,11 @@ import javafx.scene.shape.SVGPath;
 import javafx.stage.Stage;
 import lombok.Setter;
 
+import java.net.URI;
 import java.util.*;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
@@ -718,50 +722,7 @@ public class AccountListUI extends HBox {
             protected Void call() {
                 int totalChecks = accounts.stream().mapToInt(verificationService::checkCount).sum();
                 progressDialog.setTotal(Math.max(totalChecks, 1));
-                for (int accountIndex = 0; accountIndex < accounts.size(); accountIndex++) {
-                    if (isVerificationStopped(stopRequested)) {
-                        break;
-                    }
-                    Account account = accounts.get(accountIndex);
-                    progressDialog.addProgressText(I18n.tr("verifyAccountProgress", accountIndex + 1, accounts.size(), account.getAccountName()));
-                    List<AccountVerificationService.CredentialCheck> checks = verificationService.verifyAccount(account);
-                    for (int checkIndex = 0; checkIndex < checks.size(); checkIndex++) {
-                        if (isVerificationStopped(stopRequested)) {
-                            break;
-                        }
-                        AccountVerificationService.CredentialCheck check = checks.get(checkIndex);
-                        if (check.skipped()) {
-                            progressDialog.addErrorResult();
-                            progressDialog.addProgressText(I18n.tr("verifySkippedServerFailed", check.label()));
-                            continue;
-                        }
-                        progressDialog.addProgressText(I18n.tr("manageVerifyingMacProgress", checkIndex + 1, checks.size(), check.label()));
-                        if (check.serverError()) {
-                            progressDialog.addErrorResult();
-                            progressDialog.addProgressText(I18n.tr("verifyResultError", check.errorMessage()));
-                            progressDialog.addProblemEntry(account, check.label(), check.errorMessage(),
-                                    AccountVerificationService.errorCategory(check.errorMessage()));
-                        } else if (check.valid()) {
-                            progressDialog.addResult(true);
-                            progressDialog.addProgressText(I18n.tr("manageResultValid"));
-                        } else if (check.expired()) {
-                            progressDialog.addResult(false);
-                            progressDialog.addProgressText(I18n.tr("manageResultExpiredApi"));
-                            progressDialog.addProblemEntry(account, check.label(), I18n.tr("manageResultExpiredApi"),
-                                    AccountVerificationService.errorCategory(I18n.tr("manageResultExpiredApi")));
-                        } else {
-                            progressDialog.addResult(false);
-                            progressDialog.addProgressText(I18n.tr("manageResultInvalid"));
-                            progressDialog.addProblemEntry(account, check.label(), I18n.tr("manageResultInvalid"),
-                                    AccountVerificationService.errorCategory(I18n.tr("manageResultInvalid")));
-                        }
-                        progressDialog.addProgressText(I18n.tr("manageAccountInfoExpireDate") + ": " + check.expireDate());
-                        progressDialog.addProgressText(I18n.tr("manageAccountInfoStatus") + ": " + check.accountStatus());
-                        if (checkIndex < checks.size() - 1) {
-                            pauseBetweenChecks(progressDialog, stopRequested);
-                        }
-                    }
-                }
+                runParallelVerification(accounts, verificationService, progressDialog, stopRequested);
                 return null;
             }
         };
@@ -802,6 +763,147 @@ public class AccountListUI extends HBox {
             com.uiptv.db.DatabaseMaintenance.requestVacuumAsync();
             refresh();
         }
+    }
+
+    private static final int MAX_PARALLEL_VERIFICATIONS = 5;
+
+    private void runParallelVerification(List<Account> accounts, AccountVerificationService verificationService,
+                                         ProgressDialog progressDialog, AtomicBoolean stopRequested) {
+        Map<Account, Integer> positions = new IdentityHashMap<>();
+        for (int index = 0; index < accounts.size(); index++) {
+            positions.put(accounts.get(index), index);
+        }
+        Map<String, Deque<Account>> serverQueues = new LinkedHashMap<>();
+        for (Account account : accounts) {
+            serverQueues.computeIfAbsent(verificationServerKey(account.getUrl()), _ -> new ArrayDeque<>()).add(account);
+        }
+        Object lock = new Object();
+        Set<String> runningServers = new HashSet<>();
+        List<String> serverOrder = new ArrayList<>(serverQueues.keySet());
+        int[] roundRobin = new int[1];
+        ExecutorService executor = Executors.newFixedThreadPool(MAX_PARALLEL_VERIFICATIONS);
+        CountDownLatch finished = new CountDownLatch(MAX_PARALLEL_VERIFICATIONS);
+        for (int worker = 0; worker < MAX_PARALLEL_VERIFICATIONS; worker++) {
+            executor.submit(() -> {
+                try {
+                    while (!isVerificationStopped(stopRequested)) {
+                        Account account = claimNextAccount(serverQueues, serverOrder, runningServers, roundRobin, lock);
+                        if (account == null) {
+                            return;
+                        }
+                        try {
+                            verifyAccountChecks(account, positions.get(account), accounts.size(),
+                                    verificationService, progressDialog, stopRequested);
+                        } finally {
+                            synchronized (lock) {
+                                runningServers.remove(verificationServerKey(account.getUrl()));
+                                lock.notifyAll();
+                            }
+                        }
+                    }
+                } finally {
+                    finished.countDown();
+                }
+            });
+        }
+        executor.shutdown();
+        try {
+            finished.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private Account claimNextAccount(Map<String, Deque<Account>> serverQueues, List<String> serverOrder,
+                                     Set<String> runningServers, int[] roundRobin, Object lock) {
+        while (true) {
+            synchronized (lock) {
+                for (int offset = 0; offset < serverOrder.size(); offset++) {
+                    int index = (roundRobin[0] + offset) % serverOrder.size();
+                    String server = serverOrder.get(index);
+                    if (runningServers.contains(server)) {
+                        continue;
+                    }
+                    Deque<Account> queue = serverQueues.get(server);
+                    if (queue == null || queue.isEmpty()) {
+                        continue;
+                    }
+                    roundRobin[0] = (index + 1) % serverOrder.size();
+                    runningServers.add(server);
+                    return queue.poll();
+                }
+                boolean workLeft = serverQueues.values().stream().anyMatch(queue -> !queue.isEmpty())
+                        || !runningServers.isEmpty();
+                if (!workLeft) {
+                    return null;
+                }
+                try {
+                    lock.wait(500);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return null;
+                }
+            }
+        }
+    }
+
+    private void verifyAccountChecks(Account account, int accountPosition, int totalAccounts,
+                                     AccountVerificationService verificationService, ProgressDialog progressDialog,
+                                     AtomicBoolean stopRequested) {
+        progressDialog.addProgressText(I18n.tr("verifyAccountProgress", accountPosition + 1, totalAccounts,
+                account.getAccountName()));
+        List<AccountVerificationService.CredentialCheck> checks = verificationService.verifyAccount(account);
+        for (int checkIndex = 0; checkIndex < checks.size(); checkIndex++) {
+            if (isVerificationStopped(stopRequested)) {
+                break;
+            }
+            AccountVerificationService.CredentialCheck check = checks.get(checkIndex);
+            if (check.skipped()) {
+                progressDialog.addErrorResult();
+                progressDialog.addProgressText(I18n.tr("verifySkippedServerFailed", check.label()));
+                continue;
+            }
+            progressDialog.addProgressText(I18n.tr("verifyCheckProgress", account.getAccountName(),
+                    checkIndex + 1, checks.size(), check.label()));
+            if (check.serverError()) {
+                progressDialog.addErrorResult();
+                progressDialog.addProgressText(I18n.tr("verifyResultError", check.errorMessage()));
+                progressDialog.addProblemEntry(account, check.label(), check.errorMessage(),
+                        AccountVerificationService.errorCategory(check.errorMessage()));
+            } else if (check.valid()) {
+                progressDialog.addResult(true);
+                progressDialog.addProgressText(I18n.tr("manageResultValid"));
+            } else if (check.expired()) {
+                progressDialog.addResult(false);
+                progressDialog.addProgressText(I18n.tr("manageResultExpiredApi"));
+                progressDialog.addProblemEntry(account, check.label(), I18n.tr("manageResultExpiredApi"),
+                        AccountVerificationService.errorCategory(I18n.tr("manageResultExpiredApi")));
+            } else {
+                progressDialog.addResult(false);
+                progressDialog.addProgressText(I18n.tr("manageResultInvalid"));
+                progressDialog.addProblemEntry(account, check.label(), I18n.tr("manageResultInvalid"),
+                        AccountVerificationService.errorCategory(I18n.tr("manageResultInvalid")));
+            }
+            progressDialog.addProgressText(I18n.tr("manageAccountInfoExpireDate") + ": " + check.expireDate());
+            progressDialog.addProgressText(I18n.tr("manageAccountInfoStatus") + ": " + check.accountStatus());
+            if (checkIndex < checks.size() - 1) {
+                pauseBetweenChecks(progressDialog, stopRequested);
+            }
+        }
+    }
+
+    private static String verificationServerKey(String url) {
+        String text = url == null ? "" : url.trim();
+        if (text.contains("://")) {
+            try {
+                String host = URI.create(text).getHost();
+                if (host != null && !host.isBlank()) {
+                    return host.toLowerCase(Locale.ROOT);
+                }
+            } catch (IllegalArgumentException _) {
+            }
+        }
+        return text.toLowerCase(Locale.ROOT);
     }
 
     private boolean isVerificationStopped(AtomicBoolean stopRequested) {

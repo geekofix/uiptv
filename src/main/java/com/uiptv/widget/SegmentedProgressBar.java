@@ -7,6 +7,8 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
 public class SegmentedProgressBar extends HBox {
     public enum SegmentStatus {
         SUCCESS,
@@ -14,7 +16,7 @@ public class SegmentedProgressBar extends HBox {
         FAILURE
     }
 
-    private int currentIndex = 0;
+    private final AtomicInteger currentIndex = new AtomicInteger(0);
 
     public SegmentedProgressBar() {
         super(0); // Spacing 0
@@ -26,7 +28,7 @@ public class SegmentedProgressBar extends HBox {
     }
 
     public void setTotal(int total) {
-        this.currentIndex = 0;
+        this.currentIndex.set(0);
         Platform.runLater(() -> {
             getChildren().clear();
             if (total > 0) {
@@ -63,17 +65,15 @@ public class SegmentedProgressBar extends HBox {
     }
 
     public void addResult(boolean success) {
-        updateSegment(currentIndex, success);
-        currentIndex++;
+        updateSegment(currentIndex.getAndIncrement(), success);
     }
 
     public void addErrorResult() {
-        updateSegment(currentIndex, SegmentStatus.WARNING);
-        currentIndex++;
+        updateSegment(currentIndex.getAndIncrement(), SegmentStatus.WARNING);
     }
 
     public void reset() {
-        currentIndex = 0;
+        currentIndex.set(0);
         Platform.runLater(this::getChildrenClear);
     }
     

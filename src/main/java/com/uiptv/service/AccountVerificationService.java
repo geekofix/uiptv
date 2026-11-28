@@ -117,7 +117,7 @@ public class AccountVerificationService {
             }
             CredentialCheck check = verifyStalkerMac(account, mac, expireDate, status);
             checks.add(check);
-            if (check.serverError()) {
+            if (check.serverError() && !isRateLimited(check.errorMessage())) {
                 markServerFailed(account);
             }
         }
@@ -167,6 +167,8 @@ public class AccountVerificationService {
                 String message = rootMessage(e);
                 if (message.contains("HTTP 401") || message.contains("HTTP 403")) {
                     checks.add(new CredentialCheck(label, false, false, false, false, null, "Unknown", "unknown"));
+                } else if (isRateLimited(message)) {
+                    checks.add(new CredentialCheck(label, false, false, true, false, message, "Unknown", "unknown"));
                 } else {
                     checks.add(new CredentialCheck(label, false, false, true, false, message, "Unknown", "unknown"));
                     markServerFailed(account);
@@ -186,7 +188,11 @@ public class AccountVerificationService {
         return hasExpDate || statusExpired;
     }
 
-    private boolean isServerKnownFailed(Account account) {
+    private static boolean isRateLimited(String message) {
+        return message != null && message.contains("HTTP 429");
+    }
+
+    private synchronized boolean isServerKnownFailed(Account account) {
         String url = account.getUrl();
         if (StringUtils.isBlank(url)) {
             return false;
@@ -194,7 +200,7 @@ public class AccountVerificationService {
         return failedServers.stream().anyMatch(failed -> UiptUtils.isSameServerUrl(failed, url));
     }
 
-    private void markServerFailed(Account account) {
+    private synchronized void markServerFailed(Account account) {
         if (!isServerKnownFailed(account)) {
             failedServers.add(account.getUrl());
         }
