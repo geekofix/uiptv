@@ -277,6 +277,26 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
     (kosmetisch, jeder Worker pausiert nur zwischen den eigenen Checks). Kern: AccountListUI.runParallelVerification/
     claimNextAccount/verifyAccountChecks, AccountVerificationService (synchronized, isRateLimited), SegmentedProgressBar.
 
+    **Teil c) Echter Stream-Test („Streams active (expired)“):** Im Verify-Dialog neue Checkbox „Test streams (rejected logins)“
+    (ProgressDialog unten, Standard AN; in ManageAccountUI-MAC-Verify ausgeblendet — dort eigene Logik). Läuft nur, wenn der
+    LOGIN abgelehnt wurde (auth=0, HTTP 401/403, Stalker-Handshake versagt/Kategorien leer) — Valid-Konten kosten keine
+    Zeit. Ablauf: ersten Live-Kanal holen (Xtream: get_live_streams → direkte Stream-URL via XtremeParser
+    buildXtremeStreamUrl — Account-Modus wird für den Test auf itv erzwungen; Stalker: get_all_channels → erster Kanal →
+    StalkerPortalPlayerService create_link mit Kandidaten, Fallback auf die einfache cmd-URL, „ffmpeg “-Präfix entfernt,
+    Referer-Header = ServerPortalUrl/URL) und vom Stream die ersten ~2 KB lesen; HTTP 200/206 + ≥1 Byte = Stream liefert.
+    Kurze Timeouts: 6 s connect / 5 s read (STREAM_TEST_REQUEST_OPTIONS, eigener Options-Satz, liest KEINEN Body vorab).
+    DREI Stufen: 1) Valid (Login OK, unverändert), 2) NEU „Streams active (expired)“ — Login abgelehnt, Stream liefert
+    Daten → eigene Kategorie mit Tooltip verifyAdviceStreamsActive („API expired but streams still deliver data — do
+    not delete yet“), KEIN Löschen-Tooltip, 3) „Result: Invalid“ — Login UND Stream tot → löschbar (Löschen bleibt
+    manuell). Mit aktivem Stream-Test werden API-expired Konten mit totem Stream als Invalid geführt (Gewissheit), mit
+    abgeschaltetem Test gilt weiter die Baustein-1-Kategorie „Expired (API)“. Log-Zeilen je Test: verifyStreamTestActive
+    („Stream test: first live channel delivers data“) bzw. verifyStreamTestDead; Segment-Balken unverändert (Gesamtzahl
+    weiterhin vorab korrekt — Stream-Tests erzeugen KEINE eigenen Segmente). Neue i18n-Keys: verifyStreamTestCheckbox,
+    manageResultStreamsActive, verifyAdviceStreamsActive, verifyStreamTestActive, verifyStreamTestDead (4 Dateien).
+    Kern: AccountVerificationService.verifyAccount(account, withStreamTest), testXtremeStream/testStalkerStream/
+    firstStalkerLiveChannel/resolveStalkerStreamUrl/deliversStreamData, CredentialCheck.streamsActive,
+    AccountListUI.verifyAccountChecks (Stufen-Logik), ProgressDialog (Checkbox + Tooltip-Case).
+
 - [x] Feature-Wunsch 1: Pin 1–5 mit Unterreitern im Account-Tab — umgesetzt in 0.1.12,
       vom Nutzer bestätigt (inkl. Fix: Pin-Reiterleiste bleibt beim Öffnen eines Accounts sichtbar)
 - [x] Doku-Runde: README für den Fork neu geschrieben (Credit an Original-Autor/SPC, Hinweis auf
@@ -290,8 +310,11 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
 - [ ] Repo ist ein öffentlicher Fork; Privatstellung nur über GitHub-Support („detach fork") möglich —
       bewusst vorerst akzeptiert (Nutzer-Entscheidung, „Option 2")
 - [ ] Artifact-Aufbewahrung aktuell 1 Tag — auf Wunsch erhöhen
-- [ ] GEPLANT (0.1.14): Verify-Verbesserung in 3 Bausteinen — (a) ERLEDIGT (Eintrag 21),
-      (b) ERLEDIGT (Eintrag 21 Teil b);
+- [x] Verify-Verbesserung 0.1.14: alle 3 Bausteinen umgesetzt — (a) ERLEDIGT (Eintrag 21),
+      (b) ERLEDIGT (Eintrag 21 Teil b), (c) ERLEDIGT (Eintrag 21 Teil c); Nutzer-Test mit echten
+      ablaufenden Konten steht noch aus (Kategorie-Anzeige, Tempo/Interleaving, Stream-Test-Stufen).
+- [ ] Stream-Test-Feinschliff nach Nutzer-Test: evtl. eigene Balken-Segmente für Stream-Tests und/oder
+      Pause-Uhr bei Parallelbetrieb ausblenden (siehe Eintrag 21 Teil b/c);
       (c) echter Stream-Test: bei abgelehntem Login ersten Live-Kanal öffnen, ~2 KB lesen
       (Vorbild sp_checker stream_test_one; Xtream via buildXtremeStreamUrl, Stalker via
       StalkerPortalPlayerService create_link mit Fallback) → Stufen Valid / Streams active (expired) /
