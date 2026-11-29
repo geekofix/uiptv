@@ -414,6 +414,7 @@ public class ManageAccountUI extends VBox {
     private void openManageXtremeCredentialsPopup() {
         XtremeCredentialsManagementPopup popup = new XtremeCredentialsManagementPopup(
                 (Stage) getScene().getWindow(),
+                getAccountFromForm(),
                 xtremeCredentials,
                 xtremeDefaultUsername,
                 (newEntries, newDefault) -> {
@@ -1138,11 +1139,11 @@ public class ManageAccountUI extends VBox {
         }
 
         List<XtremeCredentialsJson.Entry> normalized = XtremeCredentialsJson.normalize(entries, isNotBlank(selectedUsername) ? selectedUsername : xtremeDefaultUsername);
-        XtremeCredentialsJson.Entry defaultEntry = XtremeCredentialsJson.resolveDefault(normalized);
-        if (defaultEntry != null) {
-            account.setUsername(defaultEntry.username());
-            account.setPassword(defaultEntry.password());
-            xtremeDefaultUsername = defaultEntry.username();
+        XtremeCredentialsJson.Entry activeEntry = selectedEntry != null ? selectedEntry : XtremeCredentialsJson.resolveDefault(normalized);
+        if (activeEntry != null) {
+            account.setUsername(activeEntry.username());
+            account.setPassword(activeEntry.password());
+            xtremeDefaultUsername = activeEntry.username();
         }
         account.setXtremeCredentialsJson(XtremeCredentialsJson.toJson(normalized));
         xtremeCredentials = normalized;
