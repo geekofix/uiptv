@@ -367,6 +367,16 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
     testet weiterhin ALLE Kombis. Kern: ManageAccountUI.applyXtremeCredentialsToAccount (activeEntry), Popup
     saveAndClose (per-entry isDefault).
 
+    **Teil d) Group-Checkbox für M3U→Xtream-Konvertierung im Import:** Im Import-Modus „M3U Playlists“ gab es die
+    Convert-Checkbox (get.php-Links → Xtream), aber jedes konvertierte Konto wurde EINZELN gespeichert. NEU zweite
+    Checkbox „Group converted Xtream accounts by server“ (deutsch: „Konvertierte Xtream-Konten nach Server gruppieren“,
+    Key autoGroupConvertedM3uToXtreme, nur im M3U-Modus sichtbar): konvertierte Konten werden pro Server-Hostname in
+    EIN Group-Konto mit Credentials-Liste gemerged — exakt wie die Xtream-Bulk-Gruppierung, inkl. Merge in ein
+    bestehendes Group-Konto desselben Hosts (Kombis werden ergänzt, Duplikate still übersprungen). Namen = Hostname +
+    evtl. VPN-Suffix, identisch zu Xtream-Groups → Konvertierung und Xtream-Import landen im selben Konto. Ohne Haken
+    bleibt alles wie bisher (einzelne Konten); reine M3U-URLs ohne get.php bleiben immer einzelne M3U-Konten. Kern:
+    M3uParser.savePlaylists/groupConvertedXtremeAccount/mergeCredentials, ParseMultipleAccountUI.updateCheckboxesVisibility.
+
 ## Aktuell offene Punkte / ToDos
 
 - [x] Feature-Wunsch 1: Pin 1–5 mit Unterreitern im Account-Tab — umgesetzt in 0.1.12,
