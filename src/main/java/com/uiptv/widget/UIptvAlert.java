@@ -29,11 +29,9 @@ public class UIptvAlert {
     private static final double ALERT_MAX_CONTENT_WIDTH = 540;
     private static final double ALERT_MAX_CONTENT_HEIGHT = 320;
 
-    private static void constrainAlertContent(Alert alert) {
+    private static void constrainAlertContent(Alert alert, String text) {
         DialogPane pane = alert.getDialogPane();
-        if (!(pane.getContent() instanceof Label label)) {
-            return;
-        }
+        Label label = new Label(text == null ? "" : text);
         label.setWrapText(true);
         label.setMaxWidth(ALERT_MAX_CONTENT_WIDTH);
         ScrollPane scrollPane = new ScrollPane(label);
@@ -48,26 +46,26 @@ public class UIptvAlert {
     }
 
     public static void showMessageAlert(String contents) {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION, I18n.tr(contents), closeButtonType());
+        Alert alert = new Alert(Alert.AlertType.INFORMATION, "", closeButtonType());
         alert.setTitle(I18n.tr("commonInfo"));
         alert.setHeaderText(null);
         alert.getDialogPane().setNodeOrientation(I18n.isCurrentLocaleRtl() ? NodeOrientation.RIGHT_TO_LEFT : NodeOrientation.LEFT_TO_RIGHT);
         alert.initModality(Modality.NONE);
         alert.getDialogPane().getStylesheets().add(RootApplication.getCurrentTheme());
-        constrainAlertContent(alert);
+        constrainAlertContent(alert, I18n.tr(contents));
         alert.showAndWait();
     }
 
     public static boolean showConfirmationAlert(String contents) {
         ButtonType okButton = okButtonType();
         ButtonType closeButton = closeButtonType();
-        Alert alert = new Alert(Alert.AlertType.CONFIRMATION, I18n.tr(contents), okButton, closeButton);
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION, "", okButton, closeButton);
         alert.setTitle(I18n.tr("commonConfirm"));
         alert.setHeaderText(null);
         alert.getDialogPane().setNodeOrientation(I18n.isCurrentLocaleRtl() ? NodeOrientation.RIGHT_TO_LEFT : NodeOrientation.LEFT_TO_RIGHT);
         alert.initModality(Modality.NONE);
         alert.getDialogPane().getStylesheets().add(RootApplication.getCurrentTheme());
-        constrainAlertContent(alert);
+        constrainAlertContent(alert, I18n.tr(contents));
         Optional<ButtonType> result = alert.showAndWait();
         return result.isPresent() && result.get() == okButton;
     }
@@ -109,13 +107,13 @@ public class UIptvAlert {
         if (ex != null) {
             com.uiptv.util.AppLog.addErrorLog(UIptvAlert.class, ex.getMessage());
         }
-        Alert alert = new Alert(Alert.AlertType.ERROR, I18n.tr(contents), closeButtonType());
+        Alert alert = new Alert(Alert.AlertType.ERROR, "", closeButtonType());
         alert.setTitle(I18n.tr("commonError"));
         alert.setHeaderText(null);
         alert.getDialogPane().setNodeOrientation(I18n.isCurrentLocaleRtl() ? NodeOrientation.RIGHT_TO_LEFT : NodeOrientation.LEFT_TO_RIGHT);
         alert.initModality(Modality.NONE);
         alert.getDialogPane().getStylesheets().add(RootApplication.getCurrentTheme());
-        constrainAlertContent(alert);
+        constrainAlertContent(alert, I18n.tr(contents));
         alert.showAndWait();
     }
 }
