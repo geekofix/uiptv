@@ -6,7 +6,11 @@ import javafx.geometry.NodeOrientation;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.DialogPane;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.stage.Modality;
+import javafx.stage.Screen;
 
 import java.util.Optional;
 
@@ -22,6 +26,27 @@ public class UIptvAlert {
         return new ButtonType(I18n.tr("commonClose"), ButtonBar.ButtonData.CANCEL_CLOSE);
     }
 
+    private static final double ALERT_MAX_CONTENT_WIDTH = 540;
+    private static final double ALERT_MAX_CONTENT_HEIGHT = 320;
+
+    private static void constrainAlertContent(Alert alert) {
+        DialogPane pane = alert.getDialogPane();
+        if (!(pane.getContent() instanceof Label label)) {
+            return;
+        }
+        label.setWrapText(true);
+        label.setMaxWidth(ALERT_MAX_CONTENT_WIDTH);
+        ScrollPane scrollPane = new ScrollPane(label);
+        scrollPane.setFitToWidth(true);
+        scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scrollPane.setMaxWidth(ALERT_MAX_CONTENT_WIDTH);
+        scrollPane.setMaxHeight(ALERT_MAX_CONTENT_HEIGHT);
+        pane.setContent(scrollPane);
+        javafx.geometry.Rectangle2D screenBounds = Screen.getPrimary().getVisualBounds();
+        pane.setMaxWidth(Math.min(ALERT_MAX_CONTENT_WIDTH + 80, screenBounds.getWidth() * 0.9));
+        pane.setMaxHeight(Math.min(ALERT_MAX_CONTENT_HEIGHT + 140, screenBounds.getHeight() * 0.9));
+    }
+
     public static void showMessageAlert(String contents) {
         Alert alert = new Alert(Alert.AlertType.INFORMATION, I18n.tr(contents), closeButtonType());
         alert.setTitle(I18n.tr("commonInfo"));
@@ -29,6 +54,7 @@ public class UIptvAlert {
         alert.getDialogPane().setNodeOrientation(I18n.isCurrentLocaleRtl() ? NodeOrientation.RIGHT_TO_LEFT : NodeOrientation.LEFT_TO_RIGHT);
         alert.initModality(Modality.NONE);
         alert.getDialogPane().getStylesheets().add(RootApplication.getCurrentTheme());
+        constrainAlertContent(alert);
         alert.showAndWait();
     }
 
@@ -41,6 +67,7 @@ public class UIptvAlert {
         alert.getDialogPane().setNodeOrientation(I18n.isCurrentLocaleRtl() ? NodeOrientation.RIGHT_TO_LEFT : NodeOrientation.LEFT_TO_RIGHT);
         alert.initModality(Modality.NONE);
         alert.getDialogPane().getStylesheets().add(RootApplication.getCurrentTheme());
+        constrainAlertContent(alert);
         Optional<ButtonType> result = alert.showAndWait();
         return result.isPresent() && result.get() == okButton;
     }
@@ -88,6 +115,7 @@ public class UIptvAlert {
         alert.getDialogPane().setNodeOrientation(I18n.isCurrentLocaleRtl() ? NodeOrientation.RIGHT_TO_LEFT : NodeOrientation.LEFT_TO_RIGHT);
         alert.initModality(Modality.NONE);
         alert.getDialogPane().getStylesheets().add(RootApplication.getCurrentTheme());
+        constrainAlertContent(alert);
         alert.showAndWait();
     }
 }
