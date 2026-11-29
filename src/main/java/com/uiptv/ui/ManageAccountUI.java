@@ -62,7 +62,7 @@ public class ManageAccountUI extends VBox {
     private final UIptvText name = new UIptvText("name", "manageAccountNameMustBeUniquePrompt", 5);
     private final UIptvText username = new UIptvText("username", "manageUserNamePrompt", 5);
     private final UIptvText password = new UIptvText("password", "managePasswordPrompt", 5);
-    private final UIptvCombo xtremeUsername = new UIptvCombo("xtremeUsername", "manageUserNamePrompt", 350);
+    private final UIptvCombo xtremeUsername = new UIptvCombo("xtremeUsername", "manageXtremeAccountComboPrompt", 350);
     private final Hyperlink manageXtremeCredentialsLink = new Hyperlink(I18n.tr("autoManage"));
     private final HBox xtremeUsernameContainer = new HBox(5, xtremeUsername, manageXtremeCredentialsLink);
     private final UIptvText url = new UIptvText("url", "manageUrlPrompt", 5);
@@ -347,14 +347,22 @@ public class ManageAccountUI extends VBox {
         if (!xtremeCredentials.isEmpty()) {
             return;
         }
-        String currentUsername = isNotBlank(xtremeUsername.getValue()) ? xtremeUsername.getValue() : username.getText();
-        String currentPassword = password.getText();
+        XtremeCredentialsJson.Entry selectedEntry = resolveXtremeCredentialByDisplayKey(xtremeUsername.getValue());
+        String currentUsername = selectedEntry != null ? selectedEntry.username() : username.getText();
+        String currentPassword = selectedEntry != null ? selectedEntry.password() : password.getText();
         if (isBlank(currentUsername) || isBlank(currentPassword)) {
             return;
         }
         xtremeCredentials = new ArrayList<>();
         xtremeCredentials.add(new XtremeCredentialsJson.Entry(currentUsername, currentPassword, true));
         xtremeDefaultUsername = currentUsername;
+    }
+
+    private static String xtremeCredentialDisplayKey(XtremeCredentialsJson.Entry entry) {
+        if (entry == null || isBlank(entry.username()) || isBlank(entry.password())) {
+            return null;
+        }
+        return entry.username() + ":" + entry.password();
     }
 
     private void refreshXtremeUsernameItems() {
@@ -365,26 +373,24 @@ public class ManageAccountUI extends VBox {
         }
         List<XtremeCredentialsJson.Entry> normalized = XtremeCredentialsJson.normalize(xtremeCredentials, xtremeDefaultUsername);
         xtremeCredentials = normalized;
-        xtremeUsername.getItems().setAll(normalized.stream().map(XtremeCredentialsJson.Entry::username).toList());
+        xtremeUsername.getItems().setAll(normalized.stream().map(ManageAccountUI::xtremeCredentialDisplayKey).toList());
 
-        String selection = xtremeDefaultUsername;
-        if (isBlank(selection)) {
-            selection = xtremeUsername.getValue();
-        }
-        if (isBlank(selection) && !normalized.isEmpty()) {
-            selection = normalized.getFirst().username();
+        XtremeCredentialsJson.Entry selection = XtremeCredentialsJson.resolveDefault(normalized);
+        if (selection == null) {
+            selection = resolveXtremeCredentialByDisplayKey(xtremeUsername.getValue());
         }
         if (selection != null) {
-            xtremeUsername.setValue(selection);
-            handleXtremeUsernameSelection(selection);
+            String displayKey = xtremeCredentialDisplayKey(selection);
+            xtremeUsername.setValue(displayKey);
+            handleXtremeUsernameSelection(displayKey);
         }
     }
 
-    private void handleXtremeUsernameSelection(String usernameValue) {
-        if (isBlank(usernameValue)) {
+    private void handleXtremeUsernameSelection(String displayKey) {
+        if (isBlank(displayKey)) {
             return;
         }
-        XtremeCredentialsJson.Entry entry = resolveXtremeCredentialByUsername(usernameValue);
+        XtremeCredentialsJson.Entry entry = resolveXtremeCredentialByDisplayKey(displayKey);
         if (entry == null) {
             return;
         }
@@ -393,12 +399,12 @@ public class ManageAccountUI extends VBox {
         password.setText(entry.password());
     }
 
-    private XtremeCredentialsJson.Entry resolveXtremeCredentialByUsername(String usernameValue) {
-        if (isBlank(usernameValue)) {
+    private XtremeCredentialsJson.Entry resolveXtremeCredentialByDisplayKey(String displayKey) {
+        if (isBlank(displayKey)) {
             return null;
         }
         for (XtremeCredentialsJson.Entry entry : xtremeCredentials) {
-            if (entry != null && usernameValue.equals(entry.username())) {
+            if (entry != null && displayKey.equals(xtremeCredentialDisplayKey(entry))) {
                 return entry;
             }
         }
@@ -1117,8 +1123,9 @@ public class ManageAccountUI extends VBox {
         if (account == null || account.getType() != AccountType.XTREME_API) {
             return;
         }
-        String selectedUsername = xtremeUsername.getValue();
-        String selectedPassword = password.getText();
+        XtremeCredentialsJson.Entry selectedEntry = resolveXtremeCredentialByDisplayKey(xtremeUsername.getValue());
+        String selectedUsername = selectedEntry != null ? selectedEntry.username() : xtremeDefaultUsername;
+        String selectedPassword = selectedEntry != null ? selectedEntry.password() : password.getText();
         List<XtremeCredentialsJson.Entry> entries = new ArrayList<>(xtremeCredentials);
         if (entries.isEmpty() && isNotBlank(selectedUsername) && isNotBlank(selectedPassword)) {
             entries.add(new XtremeCredentialsJson.Entry(selectedUsername, selectedPassword, true));
@@ -1147,9 +1154,9 @@ public class ManageAccountUI extends VBox {
         AccountType resolvedType = getAccountTypeByDisplay(accountTypeDisplay);
         String resolvedUsername = username.getText();
         if (resolvedType == AccountType.XTREME_API) {
-            String xtremeSelectedUsername = xtremeUsername.getValue();
-            if (isNotBlank(xtremeSelectedUsername)) {
-                resolvedUsername = xtremeSelectedUsername;
+            XtremeCredentialsJson.Entry selectedEntry = resolveXtremeCredentialByDisplayKey(xtremeUsername.getValue());
+            if (selectedEntry != null) {
+                resolvedUsername = selectedEntry.username();
             }
         }
         Account account = new Account(name.getText(), resolvedUsername, password.getText(), url.getText(),
