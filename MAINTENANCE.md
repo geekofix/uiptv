@@ -334,6 +334,9 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
     (max. 540×320 px, vertikal scrollbar, kein horizontaler Balken) UND zusätzlich eine harte Deckelung des
     Dialog-Panels gegen die Bildschirmgrenzen (90 % der primären Screen-Bounds). Kurze Meldungen bleiben unverändert
     kompakt, lange Listen scrollbar — Buttons immer sichtbar. Kern: UIptvAlert.constrainAlertContent.
+    HINWEIS Follow-up (gleicher Tag): Erste Version griff NICHT — DialogPane.getContent() ist null, wenn der Text
+    über den Alert-Konstruktor (contentText) gesetzt wurde; die Deckelung lief ins Leere. Fix: Text wird jetzt
+    explizit als umgebrochenes Label im gedeckelten ScrollPane als Content-Knoten gesetzt (718d2550).
 
 ## Aktuell offene Punkte / ToDos
 
