@@ -311,6 +311,24 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
     Copy/Export gibt weiterhin ALLE Einträge gruppiert aus, unabhängig vom Klappzustand. Kern:
     ProgressDialog.createStatusGroup (ToggleButton), application.css (.status-group-toggle).
 
+22. **Drei UI-Fixes (Version 0.1.14):** (a) Bulk-Import-Checkbox „Convert M3U to Xtream (where possible)“ zeigte
+    wörtlich den i18n-Key („autoWherePossibleConvertM3UToXtreame“), weil der Code noch den alten Key mit der
+    „Xtreme“-Schreibweise nutzte, während die i18n-Dateien den korrigierten Key „…ToXtream“ enthalten — Code
+    jetzt auf den korrigierten Key gestellt (Funktion der Box war nie geändert, nur die Anzeige war kaputt).
+    (b) Account-Spalten-Sortierung: Start-Default bleibt alphabetisch aufsteigend; Klick-Zyklus = aufsteigend →
+    absteigend → Einfügereihenfolge. Der dritte Modus (DEFAULT) sortiert wieder mit originalOrder (Reihenfolge aus
+    AccountResolver.resolveAccounts = Einfügereihenfolge) statt Namens-Vergleich — Gepinnte oben, gruppiert nach
+    Pin-Level 5→1, innerhalb eines Levels nach Einfügereihenfolge (wie Original v0.1.11 mit PinToTop+originalOrder).
+    (c) NEU Tab neben dem Uhrtab (📥-Glyph, Tooltip accountListLastImportTab „Konten des letzten Imports“):
+    zeigt ausschließlich die beim LETZTEN Import NEU erstellten Konten; jeder Import (ein oder hundert Konten)
+    überschreibt die Liste komplett. Registry ist IN-MEMORY (nach App-Neustart leer bis zum nächsten Import) —
+    Persistenz als möglicher Folgeschritt notiert. Kern: LastImportRegistry (set/contains, threadsicher),
+    TextParserService.saveBulkAccounts registriert die neu erstellten Konten, AccountListUI (lastImportTab +
+    applyAccountOrdering-Filter), AccountResolver.LAST_IMPORT_GLYPH. HINWEIS: Die versehentlich entfernte
+    Überschrift „## Aktuell offene Punkte / ToDos“ ist hiermit wiederhergestellt.
+
+## Aktuell offene Punkte / ToDos
+
 - [x] Feature-Wunsch 1: Pin 1–5 mit Unterreitern im Account-Tab — umgesetzt in 0.1.12,
       vom Nutzer bestätigt (inkl. Fix: Pin-Reiterleiste bleibt beim Öffnen eines Accounts sichtbar)
 - [x] Doku-Runde: README für den Fork neu geschrieben (Credit an Original-Autor/SPC, Hinweis auf
@@ -327,6 +345,7 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
 - [x] Verify-Verbesserung 0.1.14: alle 3 Bausteinen umgesetzt — (a) ERLEDIGT (Eintrag 21),
       (b) ERLEDIGT (Eintrag 21 Teil b), (c) ERLEDIGT (Eintrag 21 Teil c); Nutzer-Test mit echten
       ablaufenden Konten steht noch aus (Kategorie-Anzeige, Tempo/Interleaving, Stream-Test-Stufen).
+- [ ] „Letzter Import“-Tab: aktuell in-memory (nach Neustart leer) — auf Wunsch persistieren (DB/Config).
 - [ ] Stream-Test-Feinschliff nach Nutzer-Test: evtl. eigene Balken-Segmente für Stream-Tests und/oder
       Pause-Uhr bei Parallelbetrieb ausblenden (siehe Eintrag 21 Teil b/c);
       (c) echter Stream-Test: bei abgelehntem Login ersten Live-Kanal öffnen, ~2 KB lesen
