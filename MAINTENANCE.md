@@ -338,6 +338,19 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
     über den Alert-Konstruktor (contentText) gesetzt wurde; die Deckelung lief ins Leere. Fix: Text wird jetzt
     explizit als umgebrochenes Label im gedeckelten ScrollPane als Content-Knoten gesetzt (718d2550).
 
+24. **Xtream-Group-Anpassung (Version 0.1.14):** Ziel: Group-Konten (mehrere User:Pass-Kombis in EINEM Account,
+   xtremeCredentialsJson) genauso bedienbar wie Stalker-MACs. IST aus Vorarbeit (0.1.13-Sitzungen, undokumentiert):
+   ManageAccountUI hat bereits xtremeUsername-Combo + „Manage“-Link + XtremeCredentialsManagementPopup (Liste mit
+   User/Pass-Feldern, Add/Remove, Standard setzen) + Persistenz via saveAccount/applyXtremeCredentialsToAccount;
+   Verify testet weiterhin ALLE Kombis.
+    **Teil a) Dropdown zeigt Username\:Password (Klartext, Nutzer-Entscheidung — die generischen Felder zeigen es
+    sowieso):** Vorher zeigte das Combo nur den Usernamen — mehrdeutig bei gleichem User mit verschiedenen
+    Passwörtern, und man sah nicht, was ausgewählt ist. Jetzt zeigt das Dropdown jede Kombi als „user:pass“,
+    Auswahl/Default/Seed/Save lösen über den vollen Schlüssel (user+pass) auf (nicht mehr per Username).
+    Neuer i18n-Prompt-Key manageXtremeAccountComboPrompt („Username\:Password“ bzw. deutsch) — getrennt vom
+    gemeinsamen manageUserNamePrompt des Username-Felds. Kern: ManageAccountUI.xtremeCredentialDisplayKey,
+    resolveXtremeCredentialByDisplayKey, handleXtremeUsernameSelection, refreshXtremeUsernameItems.
+
 ## Aktuell offene Punkte / ToDos
 
 - [x] Feature-Wunsch 1: Pin 1–5 mit Unterreitern im Account-Tab — umgesetzt in 0.1.12,
@@ -356,6 +369,8 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
 - [x] Verify-Verbesserung 0.1.14: alle 3 Bausteinen umgesetzt — (a) ERLEDIGT (Eintrag 21),
       (b) ERLEDIGT (Eintrag 21 Teil b), (c) ERLEDIGT (Eintrag 21 Teil c); Nutzer-Test mit echten
       ablaufenden Konten steht noch aus (Kategorie-Anzeige, Tempo/Interleaving, Stream-Test-Stufen).
+- [ ] Xtream-Group Teil b/c: Prüfen, was am XtremeCredentialsManagementPopup gegenüber dem MAC-Popup fehlt
+      (z. B. Verify-Info-Button) und Konsistenz von Reload/EPG/Playback mit der aktiven Kombi — nächste Sitzung.
 - [ ] „Letzter Import“-Tab: aktuell in-memory (nach Neustart leer) — auf Wunsch persistieren (DB/Config).
 - [ ] Stream-Test-Feinschliff nach Nutzer-Test: evtl. eigene Balken-Segmente für Stream-Tests und/oder
       Pause-Uhr bei Parallelbetrieb ausblenden (siehe Eintrag 21 Teil b/c);
