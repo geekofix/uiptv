@@ -297,6 +297,14 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
     firstStalkerLiveChannel/resolveStalkerStreamUrl/deliversStreamData, CredentialCheck.streamsActive,
     AccountListUI.verifyAccountChecks (Stufen-Logik), ProgressDialog (Checkbox + Tooltip-Case).
 
+    **Teil d) Gruppierter Copy/Export des Server-Status:** Copy Log und Export Log im Server-Status-Bereich des
+    Verify-Dialogs geben jetzt exakt die gruppierte Struktur aus, die im Fenster sichtbar ist — je Kategorie eine
+    Überschriftenzeile „Kategorie (Anzahl)“ (z. B. „Result: Invalid (4)“), darunter eingerückt die Kontozeilen
+    „Konto — Label“. Vorher wurde eine flache Liste ohne Gruppen kopiert, sodass einzelne Stati schwer zu finden
+    waren. Das große Verifying-Log (uiptv_verify_log_*) bleibt unverändert; Reload-Accounts-Cache-Dialoge sind
+    unberührt. Kern: ProgressDialog.buildGroupedStatusText, StatusGroup.entryTexts, Copy/Export-Buttons mit
+    Supplier statt fixer Zeilenliste.
+
 - [x] Feature-Wunsch 1: Pin 1–5 mit Unterreitern im Account-Tab — umgesetzt in 0.1.12,
       vom Nutzer bestätigt (inkl. Fix: Pin-Reiterleiste bleibt beim Öffnen eines Accounts sichtbar)
 - [x] Doku-Runde: README für den Fork neu geschrieben (Credit an Original-Autor/SPC, Hinweis auf
