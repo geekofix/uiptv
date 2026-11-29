@@ -51,6 +51,9 @@ import static com.uiptv.widget.UIptvAlert.showErrorAlert;
 import static com.uiptv.widget.UIptvAlert.showMessageAlert;
 
 public class ManageAccountUI extends VBox {
+    private static final int VERIFY_TIMEOUT_SECONDS = 10;
+    private static final com.uiptv.util.HttpUtil.RequestOptions VERIFY_REQUEST_OPTIONS =
+            new com.uiptv.util.HttpUtil.RequestOptions(true, true, VERIFY_TIMEOUT_SECONDS, VERIFY_TIMEOUT_SECONDS, VERIFY_TIMEOUT_SECONDS);
     public static final String PRIMARY_MAC_ADDRESS_HINT_KEY = "managePrimaryMacAddressHint";
     private static final String STYLE_CLASS_DIM_LABEL = "dim-label";
     private static final String DEFAULT_TIMEZONE = "Europe/London";
@@ -64,7 +67,9 @@ public class ManageAccountUI extends VBox {
     private final UIptvText password = new UIptvText("password", "managePasswordPrompt", 5);
     private final UIptvCombo xtremeUsername = new UIptvCombo("xtremeUsername", "manageXtremeAccountComboPrompt", 350);
     private final Hyperlink manageXtremeCredentialsLink = new Hyperlink(I18n.tr("autoManage"));
-    private final HBox xtremeUsernameContainer = new HBox(5, xtremeUsername, manageXtremeCredentialsLink);
+    private final Hyperlink verifyXtremeLink = new Hyperlink(I18n.tr("autoVerify"));
+    private final Label xtremePipeLabel = new Label("|");
+    private final HBox xtremeUsernameContainer = new HBox(5, xtremeUsername, verifyXtremeLink, xtremePipeLabel, manageXtremeCredentialsLink);
     private final UIptvText url = new UIptvText("url", "manageUrlPrompt", 5);
     private final UIptvText epg = new UIptvText("epg", "manageEpgPrompt", 5);
     private final UIptvCombo macAddress = new UIptvCombo("macAddress", PRIMARY_MAC_ADDRESS_HINT_KEY, 350);
@@ -233,6 +238,9 @@ public class ManageAccountUI extends VBox {
         manageXtremeCredentialsLink.setVisible(false);
         manageXtremeCredentialsLink.setManaged(false);
         manageXtremeCredentialsLink.setOnAction(event -> openManageXtremeCredentialsPopup());
+        verifyXtremeLink.setVisible(false);
+        verifyXtremeLink.setOnAction(event -> verifyXtremeCredentials());
+        xtremePipeLabel.visibleProperty().bind(verifyXtremeLink.visibleProperty());
         xtremeUsernameContainer.setAlignment(Pos.CENTER_LEFT);
         xtremeUsername.valueProperty().addListener((obs, oldVal, newVal) -> handleXtremeUsernameSelection(newVal));
 
@@ -312,6 +320,7 @@ public class ManageAccountUI extends VBox {
         password.setEditable(!isXtreme);
         xtremeUsernameContainer.setVisible(isXtreme);
         xtremeUsernameContainer.setManaged(isXtreme);
+        verifyXtremeLink.setVisible(isXtreme);
         manageXtremeCredentialsLink.setVisible(isXtreme);
         manageXtremeCredentialsLink.setManaged(isXtreme);
         if (isXtreme) {
@@ -511,6 +520,166 @@ public class ManageAccountUI extends VBox {
         new Thread(task).start();
     }
 
+    private void verifyXtremeCredentials() {
+        seedXtremeCredentialsFromFieldsIfNeeded();
+        List<XtremeCredentialsJson.Entry> credentials = new ArrayList<>(xtremeCredentials);
+        if (credentials.isEmpty()) {
+            showErrorAlert(I18n.tr("xtremeNoCredentialsToVerify"));
+            return;
+        }
+
+        ProgressDialog progressDialog = new ProgressDialog((Stage) getScene().getWindow());
+        progressDialog.setStreamTestVisible(false);
+        progressDialog.show();
+
+        AtomicBoolean stopRequested = new AtomicBoolean(false);
+        Account accountToVerify = accountId != null ? service.getById(accountId) : getAccountFromForm();
+
+        Task<List<String>> task = new Task<>() {
+            @Override
+            protected List<String> call() throws Exception {
+                List<String> invalidCredentials = new ArrayList<>();
+                int total = credentials.size();
+                progressDialog.setTotal(total);
+
+                for (int i = 0; i < total; i++) {
+                    if (shouldStopVerification(stopRequested)) break;
+                    XtremeCredentialsJson.Entry entry = credentials.get(i);
+                    if (!verifySingleXtremeCredential(progressDialog, accountToVerify, entry, i, total)) {
+                        invalidCredentials.add(entry.username() + ":" + entry.password());
+                    }
+                    if (i < total - 1) {
+                        pauseBetweenMacChecks(progressDialog, stopRequested);
+                    }
+                }
+                return invalidCredentials;
+            }
+        };
+
+        progressDialog.setOnClose(task::cancel);
+        progressDialog.setOnStop(() -> stopRequested.set(true));
+
+        task.setOnSucceeded(e -> {
+            handleXtremeVerificationResults(progressDialog, task.getValue(), stopRequested.get());
+            progressDialog.markCompleted();
+        });
+
+        task.setOnFailed(e -> {
+            progressDialog.addProgressText(I18n.tr("autoVerificationFailed", task.getException().getMessage()));
+            showErrorAlert(I18n.tr("autoVerificationFailed", task.getException().getMessage()));
+            progressDialog.markCompleted();
+        });
+
+        task.setOnCancelled(e -> {
+            progressDialog.addProgressText(I18n.tr("autoVerificationCancelled"));
+            showMessageAlert(I18n.tr("autoVerificationCancelled"));
+            progressDialog.markCompleted();
+        });
+
+        new Thread(task).start();
+    }
+
+    private boolean verifySingleXtremeCredential(ProgressDialog progressDialog, Account accountToVerify, XtremeCredentialsJson.Entry entry, int index, int total) {
+        progressDialog.addProgressText(I18n.tr("manageVerifyingMacProgress", index + 1, total,
+                entry.username() + ":" + entry.password()));
+        org.json.JSONObject userInfo = null;
+        Exception failure = null;
+        try {
+            Account probe = new Account(
+                    accountToVerify.getAccountName(),
+                    entry.username(),
+                    entry.password(),
+                    accountToVerify.getUrl(),
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    AccountType.XTREME_API,
+                    null,
+                    accountToVerify.getUrl(),
+                    false
+            );
+            userInfo = XtremeParser.fetchUserInfo(probe, VERIFY_REQUEST_OPTIONS);
+        } catch (Exception e) {
+            failure = e;
+        }
+        if (failure != null) {
+            progressDialog.addErrorResult();
+            progressDialog.addProgressText(I18n.tr("verifyResultError", String.valueOf(failure.getMessage())));
+            return false;
+        }
+        boolean valid = userInfo != null && !"0".equals(userInfo.optString("auth"));
+        progressDialog.addResult(valid);
+        progressDialog.addProgressText(I18n.tr(valid ? "manageResultValid" : "manageResultInvalid"));
+        String expiry = AccountInfoUiUtil.formatDate(userInfo == null ? null : userInfo.optString("exp_date", ""));
+        progressDialog.addProgressText(I18n.tr("manageAccountInfoExpireDate") + ": " + (isBlank(expiry) ? "Unknown" : expiry));
+        progressDialog.addProgressText(I18n.tr("manageAccountInfoStatus") + ": " + resolveXtremeCredentialStatus(userInfo));
+        return valid;
+    }
+
+    private String resolveXtremeCredentialStatus(org.json.JSONObject userInfo) {
+        if (userInfo == null) {
+            return "unknown";
+        }
+        if ("0".equals(userInfo.optString("auth"))) {
+            return "Expired";
+        }
+        String rawStatus = userInfo.optString("status", "");
+        if (isNotBlank(rawStatus) && !"null".equals(rawStatus)) {
+            com.uiptv.model.AccountStatus parsedStatus = com.uiptv.model.AccountStatus.fromValue(rawStatus);
+            return parsedStatus != null ? parsedStatus.toDisplay() : rawStatus;
+        }
+        return "Active";
+    }
+
+    private void handleXtremeVerificationResults(ProgressDialog progressDialog, List<String> invalidCredentialKeys, boolean wasStopped) {
+        if (invalidCredentialKeys.isEmpty()) {
+            if (!wasStopped) {
+                progressDialog.addProgressText(I18n.tr("autoAllXtremeCredentialsValid"));
+            }
+            return;
+        }
+
+        if (!wasStopped && invalidCredentialKeys.size() == xtremeCredentials.size()) {
+            ButtonType result = showDialog(I18n.tr("xtremeNoValidCredentialsFoundDeleteAccount"));
+            if (result == ButtonType.YES) {
+                deleteAccount(name.getText(), accountId);
+            }
+            return;
+        }
+
+        String invalidCredentialsStr = String.join(", ", invalidCredentialKeys);
+        StringBuilder message = new StringBuilder(I18n.tr("manageFoundInvalidXtremeCredentials", invalidCredentialsStr)).append("\n");
+
+        XtremeCredentialsJson.Entry defaultEntry = xtremeCredentials.stream()
+                .filter(XtremeCredentialsJson.Entry::isDefault)
+                .findFirst()
+                .orElse(null);
+        String defaultKey = defaultEntry != null ? defaultEntry.username() + ":" + defaultEntry.password() : "";
+        boolean defaultIsInvalid = invalidCredentialKeys.contains(defaultKey);
+
+        if (defaultIsInvalid) {
+            message.append("\n").append(I18n.tr("manageDefaultXtremeCredentialInvalidAndWillBeRemoved")).append("\n");
+        }
+
+        message.append("\n").append(I18n.tr("manageDeleteInvalidXtremeCredentialsQuestion"));
+        ButtonType result = showDialog(message.toString());
+        if (result == ButtonType.YES) {
+            xtremeCredentials = xtremeCredentials.stream()
+                    .filter(entry -> !invalidCredentialKeys.contains(entry.username() + ":" + entry.password()))
+                    .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+            boolean hasDefault = xtremeCredentials.stream().anyMatch(XtremeCredentialsJson.Entry::isDefault);
+            if (!hasDefault && !xtremeCredentials.isEmpty()) {
+                XtremeCredentialsJson.Entry first = xtremeCredentials.getFirst();
+                xtremeCredentials.set(0, new XtremeCredentialsJson.Entry(first.username(), first.password(), true));
+            }
+            refreshXtremeUsernameItems();
+            saveAccount(false);
+        }
+    }
+
     private List<String> parseMacAddressesForVerification() {
         String macs = macAddressList.getText();
         if (isBlank(macs)) {
@@ -658,6 +827,7 @@ public class ManageAccountUI extends VBox {
         Arrays.stream(new UIptvText[]{name, username, password, url, serialNumber, deviceId1, deviceId2, signature, m3u8Path, epg}).forEach(TextInputControl::clear);
         xtremeUsername.getItems().clear();
         xtremeUsername.setValue(null);
+        verifyXtremeLink.setVisible(false);
         xtremeCredentials = new ArrayList<>();
         xtremeDefaultUsername = null;
         macAddressList.clear();
