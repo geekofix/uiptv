@@ -42,6 +42,7 @@ class XtremeCredentialsManagementPopupTest {
     void addUpdateAndSetDefaultCredential() throws Exception {
         XtremeCredentialsManagementPopup popup = runOnFxThread(() -> new XtremeCredentialsManagementPopup(
                 null,
+                null,
                 List.of(
                         new XtremeCredentialsJson.Entry("alpha", "passA", true),
                         new XtremeCredentialsJson.Entry("beta", "passB", false)
@@ -72,6 +73,7 @@ class XtremeCredentialsManagementPopupTest {
     @Test
     void bulkDeleteKeepsOneAndResetsDefault() throws Exception {
         XtremeCredentialsManagementPopup popup = runOnFxThread(() -> new XtremeCredentialsManagementPopup(
+                null,
                 null,
                 List.of(
                         new XtremeCredentialsJson.Entry("alpha", "passA", true),
