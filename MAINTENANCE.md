@@ -377,6 +377,18 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
     bleibt alles wie bisher (einzelne Konten); reine M3U-URLs ohne get.php bleiben immer einzelne M3U-Konten. Kern:
     M3uParser.savePlaylists/groupConvertedXtremeAccount/mergeCredentials, ParseMultipleAccountUI.updateCheckboxesVisibility.
 
+    **Teil e) Verify-Link neben Manage für Xtream-Konten:** Bei Stalker zeigt die Konto-Zeile in Settings → Accounts
+    „Verify | Manage“ für die MAC-Liste; Xtream hatte nur „Manage“. Jetzt identische Leiste für Xtream: „Verify“ testet
+    JEDE Username:Password-Kombi des Kontos per player_api user_info (10 s Timeout, Fortschrittsdialog mit Pause-Option,
+    Stream-Test-Checkbox ausgeblendet), Log pro Kombi mit Gültigkeit + Ablaufdatum + Status (auth=0 → „Expired").
+    Ergebnis-Fluss exakt wie MAC-Verify: alle gültig → Erfolgsmeldung; ALLE ungültig → Konto-Löschanfrage; teilweise
+    ungültig → Liste der ungültigen Kombis + Frage, sie aus dem Konto zu entfernen (Default-Kombi ungültig → Hinweis,
+    erster gültiger wird neuer Standard; Entfernen aktualisiert Dropdown + speichert). Neue i18n-Keys
+    xtremeNoCredentialsToVerify, autoAllXtremeCredentialsValid, xtremeNoValidCredentialsFoundDeleteAccount,
+    manageFoundInvalidXtremeCredentials, manageDefaultXtremeCredentialInvalidAndWillBeRemoved,
+    manageDeleteInvalidXtremeCredentialsQuestion (4 Dateien). Kern: ManageAccountUI.verifyXtremeCredentials/
+    verifySingleXtremeCredential/handleXtremeVerificationResults, xtremeUsernameContainer (Verify|Manage).
+
 ## Aktuell offene Punkte / ToDos
 
 - [x] Feature-Wunsch 1: Pin 1–5 mit Unterreitern im Account-Tab — umgesetzt in 0.1.12,
