@@ -327,6 +327,14 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
     applyAccountOrdering-Filter), AccountResolver.LAST_IMPORT_GLYPH. HINWEIS: Die versehentlich entfernte
     Überschrift „## Aktuell offene Punkte / ToDos“ ist hiermit wiederhergestellt.
 
+23. **Popup-Größendeckelung (Version 0.1.14):** Bestätigungs-/Info-Dialoge, die viele Konten auflisten (Bulk-Löschung,
+    „alle Konten existieren bereits“ beim Import), wuchsen mit dem Inhalt unbegrenzt — das Popup ragte über den
+    Bildschirm hinaus und die Buttons waren nicht mehr erreichbar. Alle Alerts (Info/Bestätigung/Fehler aus
+    UIptvAlert) bekommen jetzt: Inhaltstext mit Umbruch (wrapText, max. 540 px breit) in einem SCROLLBEREICH
+    (max. 540×320 px, vertikal scrollbar, kein horizontaler Balken) UND zusätzlich eine harte Deckelung des
+    Dialog-Panels gegen die Bildschirmgrenzen (90 % der primären Screen-Bounds). Kurze Meldungen bleiben unverändert
+    kompakt, lange Listen scrollbar — Buttons immer sichtbar. Kern: UIptvAlert.constrainAlertContent.
+
 ## Aktuell offene Punkte / ToDos
 
 - [x] Feature-Wunsch 1: Pin 1–5 mit Unterreitern im Account-Tab — umgesetzt in 0.1.12,
