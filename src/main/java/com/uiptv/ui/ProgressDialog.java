@@ -39,6 +39,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 public class ProgressDialog extends Stage {
     private static final String LOG_TEXT_STYLE_CLASS = "log-text";
@@ -210,27 +211,51 @@ public class ProgressDialog extends Stage {
                 onDeleteSelectedAccounts.accept(selectedAccounts);
             }
         });
-        return new HBox(10, selectAllCheckBox, deleteSelectedButton, buildCopyButton(statusLines), buildExportButton(statusLines, "uiptv_verify_status_"));
+        return new HBox(10, selectAllCheckBox, deleteSelectedButton,
+                buildCopyButton(this::buildGroupedStatusText), buildExportButton(this::buildGroupedStatusText, "uiptv_verify_status_"));
     }
 
-    private Button buildCopyButton(List<String> lines) {
+    private String buildGroupedStatusText() {
+        if (statusGroups.isEmpty()) {
+            return String.join("\n", statusLines);
+        }
+        List<String> lines = new ArrayList<>();
+        for (Map.Entry<String, StatusGroup> groupEntry : statusGroups.entrySet()) {
+            StatusGroup group = groupEntry.getValue();
+            lines.add(groupEntry.getKey() + " (" + group.entries.size() + ")");
+            for (String entryText : group.entryTexts) {
+                lines.add("  " + entryText);
+            }
+        }
+        return String.join("\n", lines);
+    }
+
+    private Button buildCopyButton(Supplier<String> textProvider) {
         Button copyButton = new Button(I18n.tr("autoCopyLog"));
         copyButton.setOnAction(event -> {
             javafx.scene.input.Clipboard clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
             javafx.scene.input.ClipboardContent content = new javafx.scene.input.ClipboardContent();
-            content.putString(String.join("\n", lines));
+            content.putString(textProvider.get());
             clipboard.setContent(content);
         });
         return copyButton;
     }
 
-    private Button buildExportButton(List<String> lines, String filePrefix) {
+    private Button buildCopyButton(List<String> lines) {
+        return buildCopyButton(() -> String.join("\n", lines));
+    }
+
+    private Button buildExportButton(Supplier<String> textProvider, String filePrefix) {
         Button exportButton = new Button(I18n.tr("reloadExportLog"));
-        exportButton.setOnAction(event -> exportLinesToFile(lines, filePrefix));
+        exportButton.setOnAction(event -> exportLinesToFile(textProvider.get(), filePrefix));
         return exportButton;
     }
 
-    private void exportLinesToFile(List<String> lines, String filePrefix) {
+    private Button buildExportButton(List<String> lines, String filePrefix) {
+        return buildExportButton(() -> String.join("\n", lines), filePrefix);
+    }
+
+    private void exportLinesToFile(String content, String filePrefix) {
         FileChooser fileChooser = new FileChooser();
         fileChooser.setTitle(I18n.tr("reloadExportLog"));
         fileChooser.setInitialFileName(buildExportFileName(filePrefix));
@@ -240,7 +265,7 @@ public class ProgressDialog extends Stage {
             return;
         }
         try {
-            java.nio.file.Files.writeString(target.toPath(), String.join("\n", lines), java.nio.charset.StandardCharsets.UTF_8);
+            java.nio.file.Files.writeString(target.toPath(), content, java.nio.charset.StandardCharsets.UTF_8);
         } catch (Exception e) {
             com.uiptv.widget.UIptvAlert.showErrorAlert(I18n.tr("reloadExportLogFailed", e.getMessage()));
         }
@@ -284,6 +309,7 @@ public class ProgressDialog extends Stage {
             statusAccounts.put(checkBox, account);
             statusCheckBoxes.add(checkBox);
             group.entries.add(checkBox);
+            group.entryTexts.add(account.getAccountName() + " \u2014 " + label);
             checkBox.setOnAction(event -> {
                 updateDeleteSelectedButtonState();
                 updateGroupHeaderState(group);
@@ -302,6 +328,7 @@ public class ProgressDialog extends Stage {
         private final Label countLabel = new Label();
         private final VBox entryBox = new VBox(3);
         private final List<javafx.scene.control.CheckBox> entries = new ArrayList<>();
+        private final List<String> entryTexts = new ArrayList<>();
     }
 
     private StatusGroup createStatusGroup(String message) {
