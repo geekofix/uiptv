@@ -340,7 +340,16 @@ public class ProgressDialog extends Stage {
             group.entries.forEach(checkBox -> checkBox.setSelected(group.headerCheckBox.isSelected()));
             updateDeleteSelectedButtonState();
         });
-        HBox groupHeader = new HBox(6, group.headerCheckBox, group.countLabel);
+        Button toggleButton = new Button("\u2212");
+        toggleButton.getStyleClass().add("status-group-toggle");
+        toggleButton.setTooltip(new Tooltip(I18n.tr("verifyToggleGroup")));
+        toggleButton.setOnAction(event -> {
+            boolean visible = !group.entryBox.isVisible();
+            group.entryBox.setVisible(visible);
+            group.entryBox.setManaged(visible);
+            toggleButton.setText(visible ? "\u2212" : "+");
+        });
+        HBox groupHeader = new HBox(6, toggleButton, group.headerCheckBox, group.countLabel);
         group.entryBox.setPadding(new Insets(0, 0, 0, 20));
         VBox groupBox = new VBox(3, groupHeader, group.entryBox);
         statusContainer.getChildren().add(groupBox);

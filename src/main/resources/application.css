@@ -857,3 +857,10 @@
 .about-actions {
     -fx-padding: 14 0 0 0;
 }
+
+.status-group-toggle {
+    -fx-font-size: 10;
+    -fx-padding: 0 4 0 4;
+    -fx-min-width: 18;
+    -fx-min-height: 16;
+}
