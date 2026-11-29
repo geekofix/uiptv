@@ -11,6 +11,7 @@ import com.uiptv.service.CacheService;
 import com.uiptv.service.CacheServiceImpl;
 import com.uiptv.service.CategoryService;
 import com.uiptv.service.ConfigurationService;
+import com.uiptv.service.LastImportRegistry;
 import com.uiptv.util.I18n;
 import com.uiptv.widget.AutoGrowPaneVBox;
 import com.uiptv.widget.SearchableFilterableTableView;
@@ -80,6 +81,7 @@ public class AccountListUI extends HBox {
     private final TabPane pinTabs = new TabPane();
     private final Tab allAccountsTab = new Tab(I18n.tr("commonAll"));
     private final Tab[] pinnedAccountsTabs = new Tab[AccountResolver.PIN_SVG_HEAD_FILLS.length + 1];
+    private final Tab lastImportTab = new Tab();
     private final AccountSortMode[] accountSortModes = new AccountSortMode[AccountResolver.PIN_SVG_HEAD_FILLS.length + 2];
     private final AccountChangeListener accountChangeListener = revision -> Platform.runLater(this::refreshIfAttached);
 
@@ -448,14 +450,18 @@ public class AccountListUI extends HBox {
     private void applyAccountOrdering() {
         int pinLevel = activePinLevel();
         List<AccountItem> orderedItems = new ArrayList<>(masterAccountItems);
-        if (pinLevel > 0) {
+        if (pinTabs.getSelectionModel().getSelectedItem() == lastImportTab) {
+            orderedItems = orderedItems.stream()
+                    .filter(item -> LastImportRegistry.contains(item.getAccountId()))
+                    .collect(Collectors.toList());
+        } else if (pinLevel > 0) {
             orderedItems = orderedItems.stream()
                     .filter(item -> item.getPinLevel() == pinLevel)
                     .collect(Collectors.toList());
         }
         switch (activeSortMode()) {
             case DEFAULT -> orderedItems.sort(Comparator.comparingInt(AccountItem::getPinLevel).reversed()
-                    .thenComparing(ACCOUNT_NAME_COMPARATOR));
+                    .thenComparingInt(AccountItem::getOriginalOrder));
             case DESCENDING -> orderedItems.sort(ACCOUNT_NAME_COMPARATOR.reversed());
             default -> orderedItems.sort(ACCOUNT_NAME_COMPARATOR);
         }
@@ -486,6 +492,10 @@ public class AccountListUI extends HBox {
         expiryTab.setUserData(AccountResolver.EXPIRY_PIN_LEVEL);
         pinnedAccountsTabs[AccountResolver.PIN_SVG_HEAD_FILLS.length] = expiryTab;
         tabs.add(expiryTab);
+        lastImportTab.setText(AccountResolver.LAST_IMPORT_GLYPH);
+        lastImportTab.setClosable(false);
+        lastImportTab.setTooltip(new Tooltip(I18n.tr("accountListLastImportTab")));
+        tabs.add(lastImportTab);
         pinTabs.getTabs().setAll(tabs);
         pinTabs.getSelectionModel().selectFirst();
         pinTabs.getSelectionModel().selectedItemProperty().addListener((_, _, selectedTab) -> {

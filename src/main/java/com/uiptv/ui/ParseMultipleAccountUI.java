@@ -51,7 +51,7 @@ public class ParseMultipleAccountUI extends VBox {
     private static final String GROUP_BY_MAC_LABEL = "autoGroupAccountsByMACAddress";
     private static final String GROUP_BY_XTREME_LABEL = "autoGroupAccountsByUsernamePassword";
     private final CheckBox groupAccountsCheckBox = new CheckBox(I18n.tr(GROUP_BY_MAC_LABEL));
-    private final CheckBox convertM3uToXtremeCheckBox = new CheckBox(I18n.tr("autoWherePossibleConvertM3UToXtreme"));
+    private final CheckBox convertM3uToXtremeCheckBox = new CheckBox(I18n.tr("autoWherePossibleConvertM3UToXtream"));
     private final CheckBox startVerificationAfterParsingCheckBox = new CheckBox(I18n.tr("autoStartVerificationAfterParsing"));
     private final CheckBox vpnTagCheckBox = new CheckBox(I18n.tr("importVpnTag"));
     private final javafx.scene.control.TextField vpnTagCodeField = new javafx.scene.control.TextField();

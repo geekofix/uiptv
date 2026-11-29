@@ -26,6 +26,7 @@ public class AccountResolver {
     public static final int EXPIRY_PIN_LEVEL = 6;
     public static final String EXPIRY_PIN_FILL = "#ef5350";
     public static final String EXPIRY_CLOCK_GLYPH = "\u23f0";
+    public static final String LAST_IMPORT_GLYPH = "\ud83d\udce5";
 
     public List<AccountRow> resolveAccounts() {
         List<AccountRow> rows = new ArrayList<>();

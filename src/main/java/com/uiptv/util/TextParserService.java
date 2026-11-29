@@ -39,6 +39,8 @@ public class TextParserService {
             parser.setDuplicateSink(duplicateSink);
         }
         parser.setAccountNameSuffix(accountNameSuffix);
-        return parser.parseAndSave(text, groupAccountsByMac, convertM3uToXtreme);
+        java.util.List<Account> createdAccounts = parser.parseAndSave(text, groupAccountsByMac, convertM3uToXtreme);
+        com.uiptv.service.LastImportRegistry.set(createdAccounts);
+        return createdAccounts;
     }
 }
