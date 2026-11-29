@@ -305,6 +305,12 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
     unberührt. Kern: ProgressDialog.buildGroupedStatusText, StatusGroup.entryTexts, Copy/Export-Buttons mit
     Supplier statt fixer Zeilenliste.
 
+    **Teil e) Gruppen ein-/ausklappen:** Jede Kategorie-Überschrift im Server-Status hat einen kleinen Minus/Plus-Button
+    (links vor der Kopf-Checkbox, Tooltip verifyToggleGroup, CSS-Klasse status-group-toggle), der die Konto-Einträge
+    der Gruppe ein- und ausklappt — lange Kategorien lassen sich zusammenfalten, Kopfzeile mit Anzahl bleibt sichtbar.
+    Copy/Export gibt weiterhin ALLE Einträge gruppiert aus, unabhängig vom Klappzustand. Kern:
+    ProgressDialog.createStatusGroup (ToggleButton), application.css (.status-group-toggle).
+
 - [x] Feature-Wunsch 1: Pin 1–5 mit Unterreitern im Account-Tab — umgesetzt in 0.1.12,
       vom Nutzer bestätigt (inkl. Fix: Pin-Reiterleiste bleibt beim Öffnen eines Accounts sichtbar)
 - [x] Doku-Runde: README für den Fork neu geschrieben (Credit an Original-Autor/SPC, Hinweis auf
