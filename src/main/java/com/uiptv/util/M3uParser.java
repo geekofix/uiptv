@@ -4,9 +4,12 @@ import com.uiptv.model.Account;
 import com.uiptv.service.AccountService;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static com.uiptv.util.UiptUtils.*;
+import static com.uiptv.util.StringUtils.isBlank;
 import static com.uiptv.util.StringUtils.isNotBlank;
 
 /**
@@ -30,7 +33,7 @@ public class M3uParser implements AccountParser {
 
     @Override
     public List<Account> parseAndSave(String text, boolean groupAccountsByMac, boolean convertM3uToXtreme) {
-        List<Account> createdAccounts = new ArrayList<>();
+        List<ParsedPlaylist> parsedPlaylists = new ArrayList<>();
         for (String line : text.split("\\R")) {
             for (final String potentialUrl : replaceAllNonPrintableChars(line).split(SPACER)) {
                 if (!isValidURL(potentialUrl)) continue;
@@ -46,26 +49,83 @@ public class M3uParser implements AccountParser {
                     password = getPasswordNameFromUrl(potentialUrl);
                     m3uPlayLIstUrl = potentialUrl.split("get.php?")[0];
                 }
-
-                final String playlistUrl = m3uPlayLIstUrl;
-                Account duplicate = findExistingAccount(AccountService.getInstance()::getByName, getNameFromUrl(playlistUrl), existing ->
-                        isSameValue(existing.getM3u8Path(), playlistUrl));
-                if (duplicate != null) {
-                    duplicateSink.accept(duplicate.getAccountName());
-                    continue;
-                }
-                String uniqueName = getUniqueNameFromUrl(m3uPlayLIstUrl, accountNameSuffix);
-                Account account = new Account(uniqueName, username, password, m3uPlayLIstUrl, null, null, null, null, null, null,
-                        accountType, null, m3uPlayLIstUrl, false);
-                if (accountType == AccountType.XTREME_API && isNotBlank(username) && isNotBlank(password)) {
-                    account.setXtremeCredentialsJson(XtremeCredentialsJson.toJson(List.of(
-                            new XtremeCredentialsJson.Entry(username, password, true)
-                    )));
-                }
-                AccountService.getInstance().save(account);
-                createdAccounts.add(account);
+                parsedPlaylists.add(new ParsedPlaylist(m3uPlayLIstUrl, username, password, accountType));
             }
         }
+        return savePlaylists(parsedPlaylists, groupAccountsByMac);
+    }
+
+    private List<Account> savePlaylists(List<ParsedPlaylist> parsedPlaylists, boolean groupAccounts) {
+        List<Account> createdAccounts = new ArrayList<>();
+        Map<String, Account> groupedAccounts = new LinkedHashMap<>();
+        for (ParsedPlaylist item : parsedPlaylists) {
+            if (item.accountType() == AccountType.XTREME_API && groupAccounts) {
+                groupConvertedXtremeAccount(item, groupedAccounts, createdAccounts);
+                continue;
+            }
+            Account duplicate = findExistingAccount(AccountService.getInstance()::getByName, getNameFromUrl(item.url()), existing ->
+                    isSameValue(existing.getM3u8Path(), item.url()));
+            if (duplicate != null) {
+                duplicateSink.accept(duplicate.getAccountName());
+                continue;
+            }
+            String uniqueName = getUniqueNameFromUrl(item.url(), accountNameSuffix);
+            Account account = new Account(uniqueName, item.username(), item.password(), item.url(), null, null, null, null, null, null,
+                    item.accountType(), null, item.url(), false);
+            if (item.accountType() == AccountType.XTREME_API && isNotBlank(item.username()) && isNotBlank(item.password())) {
+                account.setXtremeCredentialsJson(XtremeCredentialsJson.toJson(List.of(
+                        new XtremeCredentialsJson.Entry(item.username(), item.password(), true)
+                )));
+            }
+            AccountService.getInstance().save(account);
+            createdAccounts.add(account);
+        }
+        groupedAccounts.values().forEach(AccountService.getInstance()::save);
         return createdAccounts;
+    }
+
+    private void groupConvertedXtremeAccount(ParsedPlaylist item, Map<String, Account> groupedAccounts, List<Account> createdAccounts) {
+        String name = getNameFromUrl(item.url()) + accountNameSuffix;
+        Account existing = groupedAccounts.get(name);
+        if (existing != null) {
+            mergeCredentials(existing, item);
+            return;
+        }
+        Account existingInDb = AccountService.getInstance().getByName(name);
+        if (existingInDb != null) {
+            mergeCredentials(existingInDb, item);
+            groupedAccounts.put(name, existingInDb);
+            return;
+        }
+        Account account = new Account(name, item.username(), item.password(), item.url(), null, null, null, null, null, null,
+                AccountType.XTREME_API, null, item.url(), false);
+        mergeCredentials(account, item);
+        groupedAccounts.put(name, account);
+        createdAccounts.add(account);
+    }
+
+    private void mergeCredentials(Account account, ParsedPlaylist item) {
+        if (isBlank(item.username()) || isBlank(item.password())) {
+            return;
+        }
+        List<XtremeCredentialsJson.Entry> entries = XtremeCredentialsJson.parse(account.getXtremeCredentialsJson());
+        if (entries.isEmpty() && isNotBlank(account.getUsername()) && isNotBlank(account.getPassword())) {
+            entries.add(new XtremeCredentialsJson.Entry(account.getUsername(), account.getPassword(), true));
+        }
+        boolean exists = entries.stream().anyMatch(entry ->
+                entry.username().equals(item.username()) && entry.password().equals(item.password()));
+        if (!exists) {
+            entries.add(new XtremeCredentialsJson.Entry(item.username(), item.password(), entries.isEmpty()));
+        }
+        List<XtremeCredentialsJson.Entry> normalized = XtremeCredentialsJson.normalize(entries, account.getUsername());
+        XtremeCredentialsJson.Entry defaultEntry = XtremeCredentialsJson.resolveDefault(normalized);
+        if (defaultEntry != null) {
+            account.setUsername(defaultEntry.username());
+            account.setPassword(defaultEntry.password());
+        }
+        account.setXtremeCredentialsJson(XtremeCredentialsJson.toJson(normalized));
+    }
+
+    private record ParsedPlaylist(String url, String username, String password, AccountType accountType) {
     }
 }

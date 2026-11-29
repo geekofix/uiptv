@@ -49,6 +49,7 @@ public class ParseMultipleAccountUI extends VBox {
     private final UIptvTextArea multipleSPAccounts = new UIptvTextArea("multipleSPAccounts", "parseMultipleAccountsInputHint", 5);
     private final ComboBox<String> parseModeComboBox = new ComboBox<>();
     private static final String GROUP_BY_MAC_LABEL = "autoGroupAccountsByMACAddress";
+    private static final String GROUP_BY_CONVERTED_M3U_LABEL = "autoGroupConvertedM3uToXtreme";
     private static final String GROUP_BY_XTREME_LABEL = "autoGroupAccountsByUsernamePassword";
     private final CheckBox groupAccountsCheckBox = new CheckBox(I18n.tr(GROUP_BY_MAC_LABEL));
     private final CheckBox convertM3uToXtremeCheckBox = new CheckBox(I18n.tr("autoWherePossibleConvertM3UToXtream"));
@@ -158,10 +159,13 @@ public class ParseMultipleAccountUI extends VBox {
     }
 
     private void updateCheckboxesVisibility(String mode) {
-        boolean showGroup = TextParserService.MODE_STALKER.equals(mode) || TextParserService.MODE_XTREME.equals(mode);
+        boolean showGroup = TextParserService.MODE_STALKER.equals(mode) || TextParserService.MODE_XTREME.equals(mode)
+                || TextParserService.MODE_M3U.equals(mode);
         groupAccountsCheckBox.setVisible(showGroup);
         if (TextParserService.MODE_XTREME.equals(mode)) {
             groupAccountsCheckBox.setText(I18n.tr(GROUP_BY_XTREME_LABEL));
+        } else if (TextParserService.MODE_M3U.equals(mode)) {
+            groupAccountsCheckBox.setText(I18n.tr(GROUP_BY_CONVERTED_M3U_LABEL));
         } else {
             groupAccountsCheckBox.setText(I18n.tr(GROUP_BY_MAC_LABEL));
         }
