@@ -351,6 +351,22 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
     gemeinsamen manageUserNamePrompt des Username-Felds. Kern: ManageAccountUI.xtremeCredentialDisplayKey,
     resolveXtremeCredentialByDisplayKey, handleXtremeUsernameSelection, refreshXtremeUsernameItems.
 
+    **Teil b) Verwaltungs-Popup auf MAC-Popup-Niveau gebracht:** XtremeCredentialsManagementPopup: NEU Verify-Button
+    (prüft angewählte oder alle Kombis per player_api user_info im Hintergrund-Thread, 10 s Timeout; pro Zeile Status
+    + Ablaufdatum mit farbigen Indikatoren wie beim MAC-Popup, auth=0 → „Expired“); Liste zeigt jetzt Username\:Password
+    im Klartext; Default-Flag wird pro ENTRY getragen (statt mehrdeutig per Username — Duplikat-User mit verschiedenen
+    Passwörtern bleiben unterscheidbar); Fenstertitel korrekt i18n (autoManageXtremeCredentials, behebt „Xtreme“-Tippfehler
+    im Titel); alle 4 bisher hartcodierten Meldungen als i18n-Keys (xtremeCredentials*). Popup erhält baseAccount
+    (für Verify-Probes); bestehender Unit-Test (XtremeCredentialsManagementPopupTest) angepasst und grün.
+
+    **Teil c) Konsistenz — aktive Kombi wird genutzt:** applyXtremeCredentialsToAccount schrieb bisher IMMER die
+    Default-Kombi als Account-Username/Password in die DB, selbst wenn im Dropdown eine andere gewählt war —
+    damit wäre die Dropdown-Auswahl für Cache-Reload und Playback wirkungslos gewesen. Jetzt wird die GEWÄHLTE Kombi
+    als aktive persistiert (Default == aktiv; Reload des Kontos markiert die aktive Kombi und wählt sie im Dropdown
+    vor). Reload/EPG/Playback nutzen unverändert account.getUsername/getPassword aus der DB = aktive Kombi; Verify
+    testet weiterhin ALLE Kombis. Kern: ManageAccountUI.applyXtremeCredentialsToAccount (activeEntry), Popup
+    saveAndClose (per-entry isDefault).
+
 ## Aktuell offene Punkte / ToDos
 
 - [x] Feature-Wunsch 1: Pin 1–5 mit Unterreitern im Account-Tab — umgesetzt in 0.1.12,
@@ -369,8 +385,6 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
 - [x] Verify-Verbesserung 0.1.14: alle 3 Bausteinen umgesetzt — (a) ERLEDIGT (Eintrag 21),
       (b) ERLEDIGT (Eintrag 21 Teil b), (c) ERLEDIGT (Eintrag 21 Teil c); Nutzer-Test mit echten
       ablaufenden Konten steht noch aus (Kategorie-Anzeige, Tempo/Interleaving, Stream-Test-Stufen).
-- [ ] Xtream-Group Teil b/c: Prüfen, was am XtremeCredentialsManagementPopup gegenüber dem MAC-Popup fehlt
-      (z. B. Verify-Info-Button) und Konsistenz von Reload/EPG/Playback mit der aktiven Kombi — nächste Sitzung.
 - [ ] „Letzter Import“-Tab: aktuell in-memory (nach Neustart leer) — auf Wunsch persistieren (DB/Config).
 - [ ] Stream-Test-Feinschliff nach Nutzer-Test: evtl. eigene Balken-Segmente für Stream-Tests und/oder
       Pause-Uhr bei Parallelbetrieb ausblenden (siehe Eintrag 21 Teil b/c);
