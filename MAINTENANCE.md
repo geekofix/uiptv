@@ -414,6 +414,14 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
     übrig bleibt nur das Reload-Status-Popup zum Selberschließen. Kern: AccountListUI.deleteVerifiedAccounts
     (jetzt mit progressDialog + stopRequested), handleVerifyAccounts-Callback.
 
+    KORREKTUR (gleicher Tag): Der Nutzer-Report betraf NICHT das Verify-Popup, sondern das „Delete Problematic
+    Accounts“-Popup aus dem ReloadCachePopup (erscheint nach Import/Reload für BAD/YELLOW-Konten, Select all + roter
+    Delete). Dessen Bestätigungs-Alert („wirklich löschen?“) hatte KEINEN Owner — der Alert wurde aber vom
+    APPLICATION-MODALen Popup blockiert: das YES kam nie an, es wurde GARNICHTS gelöscht, das Popup blieb aktiv und
+    Delete war immer wieder drückbar (155baf30). Fix: Alert gehört jetzt dem Popup (initOwner), Delete-Button wird
+    während der Bestätigung deaktiviert, Löschfehler werden pro Konto geloggt statt still abzubrechen, und nach
+    bestätigtem Löschen schließt das Popup garantiert (finally) — ein Delete-Klick löscht alle markierten Konten.
+
 ## Aktuell offene Punkte / ToDos
 
 - [x] Feature-Wunsch 1: Pin 1–5 mit Unterreitern im Account-Tab — umgesetzt in 0.1.12,
