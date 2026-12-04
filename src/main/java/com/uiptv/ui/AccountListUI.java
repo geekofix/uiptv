@@ -726,7 +726,8 @@ public class AccountListUI extends HBox {
         AtomicBoolean stopRequested = new AtomicBoolean(false);
         boolean withStreamTest = progressDialog.isStreamTestSelected();
 
-        progressDialog.setOnDeleteSelectedAccounts(this::deleteVerifiedAccounts);
+        progressDialog.setOnDeleteSelectedAccounts(accountsToDelete ->
+                deleteVerifiedAccounts(accountsToDelete, progressDialog, stopRequested));
 
         Task<Void> task = new Task<>() {
             @Override
@@ -757,7 +758,7 @@ public class AccountListUI extends HBox {
         new Thread(task).start();
     }
 
-    private void deleteVerifiedAccounts(List<Account> accountsToDelete) {
+    private void deleteVerifiedAccounts(List<Account> accountsToDelete, ProgressDialog progressDialog, AtomicBoolean stopRequested) {
         if (accountsToDelete == null || accountsToDelete.isEmpty()) {
             return;
         }
@@ -773,6 +774,13 @@ public class AccountListUI extends HBox {
             }
             com.uiptv.db.DatabaseMaintenance.requestVacuumAsync();
             refresh();
+            // One confirmed delete should finish the interaction: stop the (possibly
+            // still running) verification and close the popup, so already-deleted
+            // accounts cannot be offered for deletion again while new entries keep
+            // appearing. Only the reload status popup remains for the user to close.
+            stopRequested.set(true);
+            progressDialog.markCompleted();
+            progressDialog.close();
         }
     }
 
