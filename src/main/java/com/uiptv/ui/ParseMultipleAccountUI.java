@@ -218,10 +218,27 @@ public class ParseMultipleAccountUI extends VBox {
                 if (startVerificationAfterParsing && createdAccounts != null && !createdAccounts.isEmpty()) {
                     openVerificationPopup(createdAccounts);
                 }
-            } catch (Exception _) {
-                showErrorAlert(I18n.tr("autoErrorParsingOrSavingAccounts"));
+            } catch (Exception e) {
+                // Surface the real cause: the generic popup swallowed the exception,
+                // making import failures impossible to diagnose.
+                java.io.StringWriter stackTrace = new java.io.StringWriter();
+                e.printStackTrace(new java.io.PrintWriter(stackTrace));
+                com.uiptv.util.AppLog.addErrorLog(ParseMultipleAccountUI.class,
+                        "Bulk import failed: " + e + "\n" + stackTrace);
+                showErrorAlert(I18n.tr("autoErrorParsingOrSavingAccountsReason", rootCauseMessage(e)));
             }
         });
+    }
+
+    private String rootCauseMessage(Throwable throwable) {
+        if (throwable == null) {
+            return "";
+        }
+        Throwable cause = throwable;
+        while (cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        return cause.getClass().getSimpleName() + ": " + cause.getMessage();
     }
 
     private void openReloadStatusPopup() {
