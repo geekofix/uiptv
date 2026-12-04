@@ -405,6 +405,15 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
     Reload-Popup mit den NEUEN Konten. Kern: TextParserService.saveBulkAccounts (Map-Index),
     M3uParser(provider/saver), ParseMultipleAccountUI.summarizeDuplicatesForPopup.
 
+26. **Verify-Popup: Löschen schließt den Dialog (Version 0.1.14, 2026-12):** Nutzer-Report: Nach „Select all“ +
+    „Delete“ im Verify-Server-Status sah es so aus, als würde alles gelöscht — kurz darauf war das Popup aber wieder
+    aktiv und Delete erneut drückbar. Ursache: Die Hintergrund-Verifizierung lief WEITER, fügte laufend neue Status-
+    Einträge hinzu, und die bereits gelöschten Konten blieben als Checkboxen stehen — Delete wurde wieder frei und
+    wirkte, als hätte der erste Klick nicht gegriffen. Fix (e03d022f): Nach BESTÄTIGTEM Löschen wird die Verifizierung
+    gestoppt (stopRequested), der Dialog als abgeschlossen markiert und GESCHLOSSEN — ein Delete-Klick genügt,
+    übrig bleibt nur das Reload-Status-Popup zum Selberschließen. Kern: AccountListUI.deleteVerifiedAccounts
+    (jetzt mit progressDialog + stopRequested), handleVerifyAccounts-Callback.
+
 ## Aktuell offene Punkte / ToDos
 
 - [x] Feature-Wunsch 1: Pin 1–5 mit Unterreitern im Account-Tab — umgesetzt in 0.1.12,
