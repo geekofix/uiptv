@@ -680,6 +680,12 @@ public class ReloadCachePopup extends VBox {
 
     private Stage createProblemAccountsStage() {
         Stage popupStage = new Stage();
+        Stage reloadStage = getScene() != null && getScene().getWindow() instanceof Stage stage
+                ? stage
+                : null;
+        if (reloadStage != null) {
+            popupStage.initOwner(reloadStage);
+        }
         popupStage.initModality(Modality.APPLICATION_MODAL);
         popupStage.setTitle(I18n.tr("autoDeleteProblematicAccounts"));
         return popupStage;
@@ -756,7 +762,7 @@ public class ReloadCachePopup extends VBox {
     private HBox buildProblemAccountsButtons(Stage popupStage, VBox accountsBox) {
         Button deleteButton = new Button(I18n.tr("autoDeleteSelected"));
         deleteButton.setStyle("-fx-background-color: #ff4444; -fx-text-fill: white; -fx-font-weight: bold;");
-        deleteButton.setOnAction(e -> deleteSelectedProblemAccounts(popupStage, accountsBox));
+        deleteButton.setOnAction(e -> deleteSelectedProblemAccounts(popupStage, accountsBox, deleteButton));
 
         Button cancelButton = new Button(I18n.tr("autoCancel"));
         cancelButton.setOnAction(e -> popupStage.close());
@@ -766,17 +772,27 @@ public class ReloadCachePopup extends VBox {
         return buttons;
     }
 
-    private void deleteSelectedProblemAccounts(Stage popupStage, VBox accountsBox) {
+    private void deleteSelectedProblemAccounts(Stage popupStage, VBox accountsBox, Button deleteButton) {
         List<Account> toDelete = selectedProblemAccounts(accountsBox);
         if (toDelete.isEmpty()) {
             return;
         }
-        confirmDeleteProblemAccounts(toDelete).ifPresent(response -> {
-            if (response == ButtonType.YES) {
-                deleteAccountsAndRefresh(toDelete);
-                popupStage.close();
-            }
-        });
+        deleteButton.setDisable(true);
+        // The alert MUST be owned by the (application-modal) popup, otherwise the
+        // modal blocker swallows its input and the confirmation never arrives.
+        java.util.Optional<ButtonType> response = confirmDeleteProblemAccounts(popupStage, toDelete);
+        if (!response.isPresent() || response.get() != ButtonType.YES) {
+            deleteButton.setDisable(false);
+            return;
+        }
+        try {
+            deleteAccountsAndRefresh(toDelete);
+        } catch (Exception e) {
+            com.uiptv.util.AppLog.addErrorLog(ReloadCachePopup.class,
+                    "Deleting problematic accounts failed: " + e.getMessage());
+        } finally {
+            popupStage.close();
+        }
     }
 
     private List<Account> selectedProblemAccounts(VBox accountsBox) {
@@ -786,13 +802,14 @@ public class ReloadCachePopup extends VBox {
                 .toList();
     }
 
-    private java.util.Optional<ButtonType> confirmDeleteProblemAccounts(List<Account> toDelete) {
+    private java.util.Optional<ButtonType> confirmDeleteProblemAccounts(Stage popupStage, List<Account> toDelete) {
         Alert alert = new Alert(
                 Alert.AlertType.CONFIRMATION,
                 I18n.tr("reloadConfirmDeleteAccounts", toDelete.size()),
                 ButtonType.YES,
                 ButtonType.NO
         );
+        alert.initOwner(popupStage);
         if (RootApplication.getCurrentTheme() != null) {
             alert.getDialogPane().getStylesheets().add(RootApplication.getCurrentTheme());
         }
@@ -803,7 +820,14 @@ public class ReloadCachePopup extends VBox {
     }
 
     private void deleteAccountsAndRefresh(List<Account> toDelete) {
-        toDelete.forEach(a -> AccountService.getInstance().delete(a.getDbId()));
+        for (Account account : toDelete) {
+            try {
+                AccountService.getInstance().delete(account.getDbId());
+            } catch (Exception e) {
+                com.uiptv.util.AppLog.addErrorLog(ReloadCachePopup.class,
+                        "Deleting account " + account.getAccountName() + " failed: " + e.getMessage());
+            }
+        }
         if (onAccountsDeleted != null) {
             onAccountsDeleted.run();
         }
