@@ -210,7 +210,9 @@ public class ParseMultipleAccountUI extends VBox {
                     onSaveCallback.call(null);
                 }
                 if (!skippedDuplicates.isEmpty()) {
-                    showMessageAlert(I18n.tr("importSkippedDuplicates", skippedDuplicates.size(), summarizeDuplicatesForPopup(skippedDuplicates)));
+                    com.uiptv.util.AppLog.addInfoLog(ParseMultipleAccountUI.class,
+                            I18n.tr("importSkippedDuplicates", skippedDuplicates.size(), String.join(", ", skippedDuplicates)));
+                    showMessageAlert(I18n.tr("importSkippedDuplicatesCount", skippedDuplicates.size()));
                 }
                 showMessageAlert(I18n.tr("autoAccountsParsedAndSaved"));
                 if (startVerificationAfterParsing && createdAccounts != null && !createdAccounts.isEmpty()) {
@@ -220,20 +222,6 @@ public class ParseMultipleAccountUI extends VBox {
                 showErrorAlert(I18n.tr("autoErrorParsingOrSavingAccounts"));
             }
         });
-    }
-
-    private static final int MAX_DUPLICATES_IN_POPUP = 500;
-
-    private String summarizeDuplicatesForPopup(List<String> duplicates) {
-        if (duplicates.size() <= MAX_DUPLICATES_IN_POPUP) {
-            return String.join("\n", duplicates);
-        }
-        // A giant single-label popup crashed the app with out-of-memory on very
-        // large imports; the popup shows the first entries, the full list goes to the log.
-        com.uiptv.util.AppLog.addInfoLog(ParseMultipleAccountUI.class,
-                I18n.tr("importSkippedDuplicates", duplicates.size(), String.join(", ", duplicates)));
-        return String.join("\n", duplicates.subList(0, MAX_DUPLICATES_IN_POPUP))
-                + "\n" + I18n.tr("importSkippedDuplicatesTruncated", duplicates.size() - MAX_DUPLICATES_IN_POPUP);
     }
 
     private void openReloadStatusPopup() {
