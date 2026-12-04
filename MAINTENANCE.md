@@ -389,6 +389,20 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
     manageDeleteInvalidXtremeCredentialsQuestion (4 Dateien). Kern: ManageAccountUI.verifyXtremeCredentials/
     verifySingleXtremeCredential/handleXtremeVerificationResults, xtremeUsernameContainer (Verify|Manage).
 
+25. **Bulk-Import: Duplikat-Prüfung schnell + stabil (Version 0.1.14, 2026-12):** Nutzer-Report: Beim Import sehr
+    vieler Test-Konten dauerte die Duplikat-Prüfung ewig und die App crashte mit „nicht genügend Speicher“.
+    Ursachen: (a) JEDE Duplikat-Abfrage und jeder Unique-Name-Wurf schlug per Einzel-Query in der DB nach —
+    findExistingAccount probiert pro Zeile bis zu 20 nummerierte Namens-Varianten („host (0001)“…) — bei tausenden
+    Import-Zeilen also zehntausende Verbindungen/Queries; (b) das Duplikat-Popup setzte die GESAMTE Liste (bei
+    Zehntausenden Namen) in ein einziges Label → OutOfMemory. Fixes (d2bb6e3f + 4e88d0f9): (a) TextParserService
+    lädt einmalig ALLE Konten in eine Name→Account-Map; Duplikat-Suche, Unique-Namen und Group-Merges laufen gegen
+    die Map (gespeicherte Konten werden nachgetragen) — DB-Queries nur noch pro Save; M3uParser bekam denselben
+    Provider/Saver-Konstruktor wie Stalker/Xtreme-Parser und eigene Unique-Name-Schleife ohne DB-Zugriff.
+    (b) Duplikat-Popup listet max. 500 Einträge + Hinweis „… und N weitere (vollständige Liste in den Logs)“,
+    die volle Liste geht ins App-Log. Ablauf unverändert: Duplikat-Popup → „Konten geparst“-Meldung → Verify-/
+    Reload-Popup mit den NEUEN Konten. Kern: TextParserService.saveBulkAccounts (Map-Index),
+    M3uParser(provider/saver), ParseMultipleAccountUI.summarizeDuplicatesForPopup.
+
 ## Aktuell offene Punkte / ToDos
 
 - [x] Feature-Wunsch 1: Pin 1–5 mit Unterreitern im Account-Tab — umgesetzt in 0.1.12,
