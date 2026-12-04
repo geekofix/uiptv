@@ -27,12 +27,25 @@ public class TextParserService {
     public static List<Account> saveBulkAccounts(String text, String mode, boolean groupAccountsByMac, boolean convertM3uToXtreme, java.util.function.Consumer<String> duplicateSink, String accountNameSuffix) {
         AccountParser parser;
 
+        // Load all accounts once and index them by name: duplicate detection and
+        // unique-name generation then run in memory instead of one DB query per
+        // lookup, which made large imports extremely slow (findExistingAccount tries
+        // up to 20 name variants per parsed line, plus one query per save).
+        java.util.Map<String, Account> accountsByName = new java.util.HashMap<>(com.uiptv.service.AccountService.getInstance().getAll());
+        java.util.function.Function<String, Account> accountProvider = name -> name == null ? null : accountsByName.get(name);
+        java.util.function.Consumer<Account> accountSaver = account -> {
+            com.uiptv.service.AccountService.getInstance().save(account);
+            if (account != null && account.getAccountName() != null) {
+                accountsByName.put(account.getAccountName(), account);
+            }
+        };
+
         if (MODE_STALKER.equals(mode)) {
-            parser = new StalkerPortalParser();
+            parser = new StalkerPortalParser(accountProvider, accountSaver);
         } else if (MODE_XTREME.equals(mode)) {
-            parser = new XtremeParser();
+            parser = new XtremeParser(accountProvider, accountSaver);
         } else {
-            parser = new M3uParser();
+            parser = new M3uParser(accountProvider, accountSaver);
         }
 
         if (duplicateSink != null) {

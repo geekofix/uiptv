@@ -7,6 +7,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 import static com.uiptv.util.UiptUtils.*;
 import static com.uiptv.util.StringUtils.isBlank;
@@ -16,9 +19,20 @@ import static com.uiptv.util.StringUtils.isNotBlank;
  * Handles parsing of M3U playlist links.
  */
 public class M3uParser implements AccountParser {
+    private final Function<String, Account> accountProvider;
+    private final Consumer<Account> accountSaver;
     private java.util.function.Consumer<String> duplicateSink = _ -> {
     };
     private String accountNameSuffix = "";
+
+    public M3uParser() {
+        this(name -> AccountService.getInstance().getByName(name), account -> AccountService.getInstance().save(account));
+    }
+
+    public M3uParser(Function<String, Account> accountProvider, Consumer<Account> accountSaver) {
+        this.accountProvider = accountProvider;
+        this.accountSaver = accountSaver;
+    }
 
     @Override
     public void setAccountNameSuffix(String suffix) {
@@ -58,18 +72,19 @@ public class M3uParser implements AccountParser {
     private List<Account> savePlaylists(List<ParsedPlaylist> parsedPlaylists, boolean groupAccounts) {
         List<Account> createdAccounts = new ArrayList<>();
         Map<String, Account> groupedAccounts = new LinkedHashMap<>();
+        Set<String> processedNames = new java.util.HashSet<>();
         for (ParsedPlaylist item : parsedPlaylists) {
             if (item.accountType() == AccountType.XTREME_API && groupAccounts) {
                 groupConvertedXtremeAccount(item, groupedAccounts, createdAccounts);
                 continue;
             }
-            Account duplicate = findExistingAccount(AccountService.getInstance()::getByName, getNameFromUrl(item.url()), existing ->
+            Account duplicate = findExistingAccount(accountProvider, getNameFromUrl(item.url()), existing ->
                     isSameValue(existing.getM3u8Path(), item.url()));
             if (duplicate != null) {
                 duplicateSink.accept(duplicate.getAccountName());
                 continue;
             }
-            String uniqueName = getUniqueNameFromUrl(item.url(), accountNameSuffix);
+            String uniqueName = nextUniqueName(item.url(), processedNames);
             Account account = new Account(uniqueName, item.username(), item.password(), item.url(), null, null, null, null, null, null,
                     item.accountType(), null, item.url(), false);
             if (item.accountType() == AccountType.XTREME_API && isNotBlank(item.username()) && isNotBlank(item.password())) {
@@ -77,10 +92,11 @@ public class M3uParser implements AccountParser {
                         new XtremeCredentialsJson.Entry(item.username(), item.password(), true)
                 )));
             }
-            AccountService.getInstance().save(account);
+            accountSaver.accept(account);
+            processedNames.add(uniqueName);
             createdAccounts.add(account);
         }
-        groupedAccounts.values().forEach(AccountService.getInstance()::save);
+        groupedAccounts.values().forEach(accountSaver);
         return createdAccounts;
     }
 
@@ -91,7 +107,7 @@ public class M3uParser implements AccountParser {
             mergeCredentials(existing, item);
             return;
         }
-        Account existingInDb = AccountService.getInstance().getByName(name);
+        Account existingInDb = accountProvider.apply(name);
         if (existingInDb != null) {
             mergeCredentials(existingInDb, item);
             groupedAccounts.put(name, existingInDb);
@@ -124,6 +140,17 @@ public class M3uParser implements AccountParser {
             account.setPassword(defaultEntry.password());
         }
         account.setXtremeCredentialsJson(XtremeCredentialsJson.toJson(normalized));
+    }
+
+    private String nextUniqueName(String url, Set<String> processedNames) {
+        String baseName = getNameFromUrl(url);
+        int counter = 1;
+        String candidate = baseName + " (" + String.format("%04d", counter) + ")" + accountNameSuffix;
+        while (accountProvider.apply(candidate) != null || processedNames.contains(candidate)) {
+            counter++;
+            candidate = baseName + " (" + String.format("%04d", counter) + ")" + accountNameSuffix;
+        }
+        return candidate;
     }
 
     private record ParsedPlaylist(String url, String username, String password, AccountType accountType) {
