@@ -398,8 +398,10 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
     lädt einmalig ALLE Konten in eine Name→Account-Map; Duplikat-Suche, Unique-Namen und Group-Merges laufen gegen
     die Map (gespeicherte Konten werden nachgetragen) — DB-Queries nur noch pro Save; M3uParser bekam denselben
     Provider/Saver-Konstruktor wie Stalker/Xtreme-Parser und eigene Unique-Name-Schleife ohne DB-Zugriff.
-    (b) Duplikat-Popup listet max. 500 Einträge + Hinweis „… und N weitere (vollständige Liste in den Logs)“,
-    die volle Liste geht ins App-Log. Ablauf unverändert: Duplikat-Popup → „Konten geparst“-Meldung → Verify-/
+    (b) Duplikat-Popup zeigt NUR die ANZAHL („{0} bereits vorhandene Konten wurden übersprungen — sie wurden nicht
+    importiert“, Key importSkippedDuplicatesCount) — Namenslisten im Popup haben keinen Nutzen (Duplikate werden eh
+    übersprungen) und crashen bei Zehntausenden als Riesen-Label; die vollständige Liste geht ins App-Log (3c343624;
+    zwischenstand mit 500er-Kappung wurde direkt durch die reine Zählanzeige ersetzt). Ablauf unverändert: Duplikat-Popup → „Konten geparst“-Meldung → Verify-/
     Reload-Popup mit den NEUEN Konten. Kern: TextParserService.saveBulkAccounts (Map-Index),
     M3uParser(provider/saver), ParseMultipleAccountUI.summarizeDuplicatesForPopup.
 
