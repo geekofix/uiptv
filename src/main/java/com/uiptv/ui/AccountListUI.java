@@ -1134,6 +1134,7 @@ public class AccountListUI extends HBox {
         private int liveCount = -1;
         private int vodCount = -1;
         private int seriesCount = -1;
+        private int categoriesCount = -1;
 
         public AccountItem(SimpleStringProperty accountName, SimpleStringProperty accountId, SimpleStringProperty accountType, boolean pinToTop, int pinLevel, int originalOrder) {
             this.accountName = accountName;
@@ -1192,6 +1193,10 @@ public class AccountListUI extends HBox {
             return seriesCount;
         }
 
+        public int getCategoriesCount() {
+            return categoriesCount;
+        }
+
         public void applyInfoCounts(com.uiptv.model.AccountInfo info) {
             if (info == null) {
                 return;
@@ -1204,6 +1209,9 @@ public class AccountListUI extends HBox {
             }
             if (info.getSeriesCount() != null) {
                 this.seriesCount = Math.max(info.getSeriesCount(), 0);
+            }
+            if (info.getCategoriesCount() != null) {
+                this.categoriesCount = Math.max(info.getCategoriesCount(), 0);
             }
         }
 

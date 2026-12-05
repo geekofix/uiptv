@@ -116,6 +116,7 @@ public class SearchableFilterableTableView extends TableView<AccountListUI.Accou
             int minLive = -1;
             int minVod = -1;
             int minSeries = -1;
+            int minCategories = -1;
             if (searchText.startsWith("!")) {
                 String[] commandParts = searchText.substring(1).trim().split("\\s+", 2);
                 if (commandParts.length == 2 && commandParts[1].matches("\\d+")) {
@@ -124,12 +125,14 @@ public class SearchableFilterableTableView extends TableView<AccountListUI.Accou
                         case "live" -> minLive = threshold;
                         case "vod" -> minVod = threshold;
                         case "series" -> minSeries = threshold;
+                        case "categories" -> minCategories = threshold;
                     }
                 }
-                if (minLive >= 0 || minVod >= 0 || minSeries >= 0) {
+                if (minLive >= 0 || minVod >= 0 || minSeries >= 0 || minCategories >= 0) {
                     final int requiredLive = minLive;
                     final int requiredVod = minVod;
                     final int requiredSeries = minSeries;
+                    final int requiredCategories = minCategories;
                     return accountItem -> {
                         boolean matchesType = allMenuItem.isSelected() || selectedTypes.contains(accountItem.getAccountType());
                         if (!matchesType) {
@@ -142,6 +145,9 @@ public class SearchableFilterableTableView extends TableView<AccountListUI.Accou
                             return false;
                         }
                         if (requiredSeries >= 0 && accountItem.getSeriesCount() < requiredSeries) {
+                            return false;
+                        }
+                        if (requiredCategories >= 0 && accountItem.getCategoriesCount() < requiredCategories) {
                             return false;
                         }
                         return true;
