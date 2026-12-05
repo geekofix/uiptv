@@ -439,6 +439,15 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
     (-portals, portalServerName). Ad-hoc-Alternative per sqlite3: SELECT DISTINCT … aus Account WHERE type=
     'STALKER_PORTAL' (Name-Basis müsste man sich dort selbst zuschneiden — der Befehl ist komfortabler).
 
+29. **Suchleisten-Filterbefehle in der Account-Liste (Version 0.1.14, 2026-12):** Eingabe mit `!`-Prefix in der
+    Suchleiste filtert nach Kanalanzahl (mindestens N): `!live 20000` → nur Konten mit ≥ 20000 Live-TV-Sendern;
+    `!vod N` bzw. `!series N` analog. Quelle: AccountInfo.liveCount/vodCount/seriesCount (DB-Cache, beim Cache-Reload
+    befüllt) — Filtern ist instant und offline. Konten ohne bekannte Zähler (nie gecacht/geloaded) oder mit 0
+    scheinen im Filter nicht auf; unbekannte !-Befehle fallen auf die normale Textsuche zurück; Suchfeld leeren
+    (oder Klick ins Feld leert es wie bisher) → wieder alles sichtbar. Kombinierbar mit dem Typ-Menü (Stalker/Xtream/…).
+    Kern: SearchableFilterableTableView.filterByAccountType (Command-Parsing im Predicate),
+    AccountListUI.AccountItem.applyInfoCounts + refreshExpiryIndicators (Zähler je Konto einmalig laden).
+
 ## Aktuell offene Punkte / ToDos
 
 - [x] Feature-Wunsch 1: Pin 1–5 mit Unterreitern im Account-Tab — umgesetzt in 0.1.12,
