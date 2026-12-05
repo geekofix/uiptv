@@ -51,7 +51,6 @@ public class AccountService {
         sessionTokenByAccountKey.clear();
         AccountDb.get().getAccounts().forEach(account -> deleteAccountData(account.getDbId(), account));
         touchChange();
-        DatabaseMaintenance.requestVacuumAsync();
     }
 
     public void refreshFromDatabase() {

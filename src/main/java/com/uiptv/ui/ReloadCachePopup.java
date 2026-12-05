@@ -629,7 +629,6 @@ public class ReloadCachePopup extends VBox {
 
     private void finishReloadRun(List<Account> processedAccounts, Map<String, AccountRunStatus> finalStatuses,
                                  Map<String, SummaryStatus> summaryStatusByAccountId, int totalFetchedChannels) {
-        com.uiptv.db.DatabaseMaintenance.requestVacuumAsync();
         Platform.runLater(() -> {
             com.uiptv.util.AppLog.addInfoLog(ReloadCachePopup.class, "Reload run completed.");
             reloadButton.setVisible(true);

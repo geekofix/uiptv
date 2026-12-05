@@ -695,7 +695,6 @@ public class AccountListUI extends HBox {
             for (Account account : accounts) {
                 cacheService.clearCache(account);
             }
-            com.uiptv.db.DatabaseMaintenance.requestVacuumAsync();
             Platform.runLater(() -> showMessageAlert(I18n.tr("autoCacheCleared")));
         }).start();
     }
@@ -772,7 +771,6 @@ public class AccountListUI extends HBox {
                     onDeleteCallback.call(accountService.getById(account.getDbId()));
                 }
             }
-            com.uiptv.db.DatabaseMaintenance.requestVacuumAsync();
             refresh();
             // One confirmed delete should finish the interaction: stop the (possibly
             // still running) verification and close the popup, so already-deleted
@@ -1041,7 +1039,6 @@ public class AccountListUI extends HBox {
                     onDeleteCallback.call(accountService.getById(selectedItem.getAccountId()));
                 }
             }
-            com.uiptv.db.DatabaseMaintenance.requestVacuumAsync();
             refresh();
         }
     }

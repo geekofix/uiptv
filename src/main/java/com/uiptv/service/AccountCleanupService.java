@@ -1,6 +1,5 @@
 package com.uiptv.service;
 
-import com.uiptv.db.DatabaseMaintenance;
 import com.uiptv.model.Account;
 import com.uiptv.model.AccountInfo;
 import com.uiptv.ui.AccountInfoUiUtil;
@@ -35,7 +34,6 @@ public class AccountCleanupService {
         CleanupListener activeListener = wrapListener(listener);
         int renamed = normalizeNames(activeListener);
         int removedDuplicates = removeDuplicates(activeListener);
-        DatabaseMaintenance.requestVacuumAsync();
         return new CleanupReport(renamed, removedDuplicates, activeListener.isStopRequested());
     }
 
@@ -90,7 +88,6 @@ public class AccountCleanupService {
     public int removeDuplicatesOnly(CleanupListener listener) {
         CleanupListener activeListener = wrapListener(listener);
         int removedDuplicates = removeDuplicates(activeListener);
-        DatabaseMaintenance.requestVacuumAsync();
         return removedDuplicates;
     }
 
