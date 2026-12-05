@@ -447,6 +447,14 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
     (oder Klick ins Feld leert es wie bisher) → wieder alles sichtbar. Kombinierbar mit dem Typ-Menü (Stalker/Xtream/…).
     Kern: SearchableFilterableTableView.filterByAccountType (Command-Parsing im Predicate),
     AccountListUI.AccountItem.applyInfoCounts + refreshExpiryIndicators (Zähler je Konto einmalig laden).
+    **Teil b) Inhalts-Suche (8bc2dd53):** TEXT-Argument statt Zahl schaltet auf Inhaltssuche um: `!categories sweden`
+    → nur Konten mit einer Kategorie, die „sweden“ enthält; `!channel NPO 1 HD` → nur Konten mit einem Live-Kanal,
+    der „npo 1 hd“ enthält (Groß-/Kleinschreibung egal, Teilstring-Match). Zahl bleibt Zähler-Filter — damit sind
+    `!categories` mit Zahl und Text klar unterscheidbar, ein zweites Prefix ist nicht nötig. Performance: Kategorie-
+    Suche ist klein/schnell; Kanal-Suche scannt die Channel-Tabelle einmal pro Begriff → läuft im HINTERGRUND-Thread
+    (Liste bleibt erst leer, bis Ergebnis da), Ergebnisse werden im Speicher gecacht (ContentSearchService, max 64
+    Einträge). Kern: ContentSearchService, CategoryDb.findAccountIdsWithCategoryTitle, ChannelDb.findAccountIdsWithChannelName,
+    SearchableFilterableTableView.startContentSearch.
 
 ## Aktuell offene Punkte / ToDos
 
