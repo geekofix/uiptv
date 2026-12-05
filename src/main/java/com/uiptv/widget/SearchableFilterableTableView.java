@@ -24,6 +24,10 @@ public class SearchableFilterableTableView extends TableView<AccountListUI.Accou
     private final List<CheckMenuItem> typeCheckMenuItems = new ArrayList<>();
     private final CheckMenuItem allMenuItem;
     private boolean isUpdating = false;
+    private final javafx.beans.property.SimpleStringProperty contentSearchKey = new javafx.beans.property.SimpleStringProperty("");
+    private final javafx.beans.property.SimpleObjectProperty<java.util.Set<String>> contentSearchResult =
+            new javafx.beans.property.SimpleObjectProperty<>(java.util.Set.of());
+    private final java.util.Set<String> contentSearchInFlight = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     public SearchableFilterableTableView() {
         this.setPrefWidth((double) GUIDED_MAX_WIDTH_PIXELS / 3);
@@ -102,6 +106,8 @@ public class SearchableFilterableTableView extends TableView<AccountListUI.Accou
         List<Observable> dependencies = new ArrayList<>();
         dependencies.add(textField.textProperty());
         dependencies.add(allMenuItem.selectedProperty());
+        dependencies.add(contentSearchKey);
+        dependencies.add(contentSearchResult);
         typeCheckMenuItems.forEach(item -> dependencies.add(item.selectedProperty()));
 
         filteredItems.predicateProperty().bind(Bindings.createObjectBinding(() -> {
@@ -113,6 +119,9 @@ public class SearchableFilterableTableView extends TableView<AccountListUI.Accou
 
             // Search commands, e.g. "!live 20000": show only accounts whose cached
             // live TV count is at least the given number. "!live"/"!vod"/"!series".
+            // A TEXT argument switches to a content search instead:
+            // "!categories sweden" (accounts with a category named sweden) and
+            // "!channel NPO 1 HD" (accounts with that channel) run in the background.
             int minLive = -1;
             int minVod = -1;
             int minSeries = -1;
@@ -127,6 +136,23 @@ public class SearchableFilterableTableView extends TableView<AccountListUI.Accou
                         case "series" -> minSeries = threshold;
                         case "categories" -> minCategories = threshold;
                     }
+                }
+                String[] contentParts = searchText.substring(1).trim().split("\\s+", 2);
+                if (contentParts.length == 2 && !contentParts[1].isBlank()
+                        && ("categories".equals(contentParts[0]) || "category".equals(contentParts[0])
+                        || "channel".equals(contentParts[0]) || "channels".equals(contentParts[0]))) {
+                    final boolean byChannel = contentParts[0].startsWith("channel");
+                    final String contentTerm = contentParts[1].trim();
+                    final String requestKey = (byChannel ? "channel" : "categories") + "\u0000" + contentTerm;
+                    if (!requestKey.equals(contentSearchKey.get())) {
+                        startContentSearch(byChannel, contentTerm, requestKey);
+                        return accountItem -> false;
+                    }
+                    final java.util.Set<String> matchedAccountIds = contentSearchResult.get();
+                    return accountItem -> {
+                        boolean matchesType = allMenuItem.isSelected() || selectedTypes.contains(accountItem.getAccountType());
+                        return matchesType && matchedAccountIds.contains(accountItem.getAccountId());
+                    };
                 }
                 if (minLive >= 0 || minVod >= 0 || minSeries >= 0 || minCategories >= 0) {
                     final int requiredLive = minLive;
@@ -162,5 +188,24 @@ public class SearchableFilterableTableView extends TableView<AccountListUI.Accou
                 return matchesText && matchesType;
             };
         }, dependencies.toArray(Observable[]::new)));
+    }
+
+    private void startContentSearch(boolean byChannel, String term, String requestKey) {
+        if (!contentSearchInFlight.add(requestKey)) {
+            return;
+        }
+        Thread searchThread = new Thread(() -> {
+            java.util.Set<String> matchedIds = byChannel
+                    ? com.uiptv.service.ContentSearchService.findAccountIdsWithChannel(term)
+                    : com.uiptv.service.ContentSearchService.findAccountIdsWithCategory(term);
+            contentSearchInFlight.remove(requestKey);
+            javafx.application.Platform.runLater(() -> {
+                contentSearchKey.set(requestKey);
+                contentSearchResult.set(matchedIds);
+            });
+        }, "uiptv-content-search");
+        searchThread.setDaemon(true);
+        searchThread.start();
+    }
     }
 }

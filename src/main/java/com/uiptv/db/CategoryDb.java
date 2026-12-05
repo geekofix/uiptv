@@ -24,6 +24,23 @@ public class CategoryDb extends BaseDb {
         return instance;
     }
 
+    public java.util.Set<String> findAccountIdsWithCategoryTitle(String titlePart) {
+        String sql = "SELECT DISTINCT accountId FROM " + CATEGORY_TABLE.getTableName()
+                + " WHERE accountId IS NOT NULL AND lower(title) LIKE '%'||?||'%'";
+        java.util.Set<String> accountIds = new java.util.HashSet<>();
+        try (Connection conn = connect(); PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setString(1, titlePart == null ? "" : titlePart.toLowerCase());
+            try (ResultSet rs = statement.executeQuery()) {
+                while (rs.next()) {
+                    accountIds.add(rs.getString(1));
+                }
+            }
+        } catch (SQLException e) {
+            throw new DatabaseAccessException("Unable to execute category title search query", e);
+        }
+        return accountIds;
+    }
+
     public java.util.Map<String, Integer> getCountByAccount() {
         String sql = "SELECT accountId, COUNT(*) FROM " + CATEGORY_TABLE.getTableName() + " WHERE accountId IS NOT NULL GROUP BY accountId";
         java.util.Map<String, Integer> counts = new java.util.LinkedHashMap<>();

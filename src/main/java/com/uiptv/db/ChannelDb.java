@@ -76,6 +76,25 @@ public class ChannelDb extends BaseDb {
         return getAll(" WHERE categoryId=?", new String[]{dbId});
     }
 
+    public java.util.Set<String> findAccountIdsWithChannelName(String namePart) {
+        String sql = "SELECT DISTINCT cat.accountId FROM " + validatedTableName(CHANNEL_TABLE)
+                + " ch JOIN " + validatedTableName(CATEGORY_TABLE)
+                + " cat ON ch.categoryId = cat.id"
+                + " WHERE cat.accountId IS NOT NULL AND lower(ch.channelName) LIKE '%'||?||'%'";
+        java.util.Set<String> accountIds = new java.util.HashSet<>();
+        try (Connection conn = connect(); PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setString(1, namePart == null ? "" : namePart.toLowerCase());
+            try (ResultSet rs = statement.executeQuery()) {
+                while (rs.next()) {
+                    accountIds.add(rs.getString(1));
+                }
+            }
+        } catch (SQLException e) {
+            throw new DatabaseAccessException("Unable to execute channel name search query", e);
+        }
+        return accountIds;
+    }
+
     public Map<String, Integer> getChannelCountByAccount() {
         String sql = "SELECT cat.accountId, COUNT(*) FROM " + validatedTableName(CHANNEL_TABLE)
                 + " ch JOIN " + validatedTableName(CATEGORY_TABLE) + " cat ON ch.categoryId = cat.id"
