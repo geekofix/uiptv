@@ -159,6 +159,7 @@ public class AccountListUI extends HBox {
             if (info == null) {
                 continue;
             }
+            item.applyInfoCounts(info);
             String rawExpire = info.getExpireDate();
             if (rawExpire == null || rawExpire.isBlank() || rawExpire.startsWith("0000-00-00")) {
                 continue;
@@ -1130,6 +1131,9 @@ public class AccountListUI extends HBox {
         private final boolean pinToTop;
         private final int pinLevel;
         private final int originalOrder;
+        private int liveCount = -1;
+        private int vodCount = -1;
+        private int seriesCount = -1;
 
         public AccountItem(SimpleStringProperty accountName, SimpleStringProperty accountId, SimpleStringProperty accountType, boolean pinToTop, int pinLevel, int originalOrder) {
             this.accountName = accountName;
@@ -1174,6 +1178,33 @@ public class AccountListUI extends HBox {
 
         public String getAccountType() {
             return accountType.get();
+        }
+
+        public int getLiveCount() {
+            return liveCount;
+        }
+
+        public int getVodCount() {
+            return vodCount;
+        }
+
+        public int getSeriesCount() {
+            return seriesCount;
+        }
+
+        public void applyInfoCounts(com.uiptv.model.AccountInfo info) {
+            if (info == null) {
+                return;
+            }
+            if (info.getLiveCount() != null) {
+                this.liveCount = Math.max(info.getLiveCount(), 0);
+            }
+            if (info.getVodCount() != null) {
+                this.vodCount = Math.max(info.getVodCount(), 0);
+            }
+            if (info.getSeriesCount() != null) {
+                this.seriesCount = Math.max(info.getSeriesCount(), 0);
+            }
         }
 
         public void setAccountType(String accountType) {
