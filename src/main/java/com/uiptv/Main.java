@@ -151,7 +151,7 @@ public class Main {
                     com.uiptv.util.Platform.getUserHomeDirPath(), "stalker_portals.txt");
             try {
                 String content = servers.isEmpty() ? "" : String.join("\n", servers) + "\n";
-                java.nio.file.Files.write(outputPath, content, java.nio.charset.StandardCharsets.UTF_8);
+                java.nio.file.Files.write(outputPath, content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             } catch (Exception e) {
                 System.out.println("UIPTV: failed to write " + outputPath + ": " + e.getMessage());
                 System.exit(1);
