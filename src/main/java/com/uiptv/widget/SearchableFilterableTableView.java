@@ -207,5 +207,4 @@ public class SearchableFilterableTableView extends TableView<AccountListUI.Accou
         searchThread.setDaemon(true);
         searchThread.start();
     }
-    }
 }
