@@ -133,6 +133,56 @@ public class Main {
             TerminalInterruptGuard.finishStep();
             System.exit(0);
         }
+        if ("-portals".equals(firstArg)) {
+            System.out.println("UIPTV: collecting unique Stalker portal servers...");
+            java.util.TreeSet<String> servers = new java.util.TreeSet<>();
+            int stalkerAccounts = 0;
+            for (com.uiptv.model.Account account : com.uiptv.service.AccountService.getInstance().getAll().values()) {
+                if (account == null || account.getType() != com.uiptv.util.AccountType.STALKER_PORTAL) {
+                    continue;
+                }
+                stalkerAccounts++;
+                String server = portalServerName(account);
+                if (!server.isBlank()) {
+                    servers.add(server);
+                }
+            }
+            java.nio.file.Path outputPath = java.nio.file.Path.of(
+                    com.uiptv.util.Platform.getUserHomeDirPath(), "stalker_portals.txt");
+            try {
+                String content = servers.isEmpty() ? "" : String.join("\n", servers) + "\n";
+                java.nio.file.Files.write(outputPath, content, java.nio.charset.StandardCharsets.UTF_8);
+            } catch (Exception e) {
+                System.out.println("UIPTV: failed to write " + outputPath + ": " + e.getMessage());
+                System.exit(1);
+            }
+            System.out.println("UIPTV: " + stalkerAccounts + " Stalker accounts, "
+                    + servers.size() + " unique portals (sorted A-Z).");
+            System.out.println("UIPTV: written to " + outputPath);
+            System.out.flush();
+            System.exit(0);
+        }
         RootApplication.main(args);
+    }
+
+    private static String portalServerName(com.uiptv.model.Account account) {
+        String url = account.getUrl();
+        if (url != null && !url.isBlank()) {
+            try {
+                java.net.URI uri = java.net.URI.create(url.trim());
+                String host = uri.getHost();
+                if (host != null && !host.isBlank()) {
+                    int port = uri.getPort();
+                    return port > 0 ? host + ":" + port : host;
+                }
+            } catch (Exception _) {
+                // Fall back to the account-name base below.
+            }
+        }
+        String name = account.getAccountName();
+        if (name == null) {
+            return "";
+        }
+        return name.replaceAll("\\s*\\(\\d{4}\\)\\s*$", "").trim();
     }
 }
