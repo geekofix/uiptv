@@ -431,6 +431,14 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
     'PRAGMA wal_checkpoint(TRUNCATE);'` und `sqlite3 ~/uiptv.db 'PRAGMA integrity_check;'`.
     VACUUM bringt nur Dateigröße, keine Integrität — selten nötig, z. B. nach Groß-Löschungen.
 
+28. **NEU Terminal-Befehl `uiptv -portals` (Version 0.1.14, 2026-12):** Exportiert ALLE unique Stalker-Portal-Server
+    in die Datei `~/stalker_portals.txt` — alphabetisch aufsteigend sortiert, jedes Portal genau EINMAL (egal wie
+    viele Konten/MACs es gibt). Servername = Host aus der Account-URL inkl. Port (z. B. „portal.example.com\:8080“,
+    ohne Schema; gleiches Portal ohne expliziten Port → nur Host); Fallback: Accountname ohne „ (NNNN)“-Suffix.
+    Ausgabe am Ende: Anzahl Stalker-Konten + Anzahl unique Portale + Dateipfad. Startet keine GUI. Kern: Main.java
+    (-portals, portalServerName). Ad-hoc-Alternative per sqlite3: SELECT DISTINCT … aus Account WHERE type=
+    'STALKER_PORTAL' (Name-Basis müsste man sich dort selbst zuschneiden — der Befehl ist komfortabler).
+
 ## Aktuell offene Punkte / ToDos
 
 - [x] Feature-Wunsch 1: Pin 1–5 mit Unterreitern im Account-Tab — umgesetzt in 0.1.12,
