@@ -441,7 +441,7 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
 
 29. **Suchleisten-Filterbefehle in der Account-Liste (Version 0.1.14, 2026-12):** Eingabe mit `!`-Prefix in der
     Suchleiste filtert nach Kanalanzahl (mindestens N): `!live 20000` → nur Konten mit ≥ 20000 Live-TV-Sendern;
-    `!vod N` bzw. `!series N` analog. Quelle: AccountInfo.liveCount/vodCount/seriesCount (DB-Cache, beim Cache-Reload
+    `!vod N` bzw. `!series N` analog, zusätzlich `!categories N` (Kategorie-Anzahl, Nutzer-Wunsch — oft der aussagekräftigere Filter; fca4ff7e). Quelle: AccountInfo.liveCount/vodCount/seriesCount (DB-Cache, beim Cache-Reload
     befüllt) — Filtern ist instant und offline. Konten ohne bekannte Zähler (nie gecacht/geloaded) oder mit 0
     scheinen im Filter nicht auf; unbekannte !-Befehle fallen auf die normale Textsuche zurück; Suchfeld leeren
     (oder Klick ins Feld leert es wie bisher) → wieder alles sichtbar. Kombinierbar mit dem Typ-Menü (Stalker/Xtream/…).
