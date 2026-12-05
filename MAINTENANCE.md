@@ -422,6 +422,15 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
     während der Bestätigung deaktiviert, Löschfehler werden pro Konto geloggt statt still abzubrechen, und nach
     bestätigtem Löschen schließt das Popup garantiert (finally) — ein Delete-Klick löscht alle markierten Konten.
 
+27. **Automatisches VACUUM entfernt — nur noch manuell per Terminal (Version 0.1.14, 2026-12):** VACUUM setzt ein
+    EXKLUSIVES Lock auf die gesamte SQLite-DB; das Hintergrund-Vacuum nach Löschungen kollidierte zeitweise mit
+    Importen/Reloads („database is locked“, vermutliche Ursache der sporadischen Import-Fehler). Nutzer-Entscheidung:
+    komplette Entfernung aus der App (alle requestVacuumAsync-Aufrufe + Klasse DatabaseMaintenance gelöscht, 7a95f00b).
+    Aufräumen ist jetzt MANTELLE WARTUNG per Terminal, App vorher schließen (DB-Pfad: Standard ~/uiptv.db bzw.
+    Pfad aus der Config-Datei): `sqlite3 ~/uiptv.db 'VACUUM;'` — optional danach `sqlite3 ~/uiptv.db
+    'PRAGMA wal_checkpoint(TRUNCATE);'` und `sqlite3 ~/uiptv.db 'PRAGMA integrity_check;'`.
+    VACUUM bringt nur Dateigröße, keine Integrität — selten nötig, z. B. nach Groß-Löschungen.
+
 ## Aktuell offene Punkte / ToDos
 
 - [x] Feature-Wunsch 1: Pin 1–5 mit Unterreitern im Account-Tab — umgesetzt in 0.1.12,
