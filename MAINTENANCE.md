@@ -477,6 +477,16 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
     username=USER:PASS), Label-Regexes stoppen an „&“, unlabeled „user:pass“-Tokens werden gesplittet, M3U-Konvertierung splittet
     den kombinierten Username-Parameter. Verhalten damit wie im Original (Username nur Username, Passwort nur Passwort,
     Basis + getrennte Credentials) — nur robuster gegenüber get.php-Links im Xtream-Modus.
+    **Teil c) DER Network-Error-Beweis (0db059e3):** Nutzer baute per A/B-Test einen Pacman vom Original-0.1.11-Stand
+    (Branch baseline-0.1.11-ab, identischer Code) — dort lief der Reload SAUBER, in unserer Version nicht. Der einzig
+    reale Unterschied in der REQUEST-SEQUENZ: XtremeApiCacheReloader.reloadCache rief VOR der Kategorien-Abfrage
+    XtremeParser.refreshAccountInfo(account) auf — ein ZUSÄTZLICHER player_api-Request exakt vor dem Kategorien-Request
+    (im Nutzer-Log sichtbar: erst „action=“, dann „action=get_live_categories“ + Fehler). Xtream-Panels blocken/
+    limitieren zwei sofortige Abfragen mit denselben Zugangsdaten (Rate-Limiting) → Kategorien-Request scheiterte.
+    Fix: Aufruf entfernt — der Reload schickt exakt die Requests wie 0.1.11. Konto-Infos werden weiterhin aktualisiert
+    beim Öffnen eines Kontos in Settings (refreshAccountInfoAsync) und beim Verify. LEHRE: scheinbar „identischer“ Code
+    kann durch NUR EINEN zustätzlichen Request in der Sequenz anderes Laufzeitverhalten zeigen — A/B-Tests des Nutzers
+    beats statischer Diff.
 
 ## Aktuell offene Punkte / ToDos
 
