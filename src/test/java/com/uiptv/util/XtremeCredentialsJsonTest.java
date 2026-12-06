@@ -52,7 +52,6 @@ class XtremeCredentialsJsonTest {
         assertNotNull(defaultEntry);
         assertFalse(defaultEntry.username().isBlank());
     }
-}
 
     @org.junit.jupiter.api.Test
     void repairLegacyCombinedUsernameSplitsUserPass() {
@@ -70,3 +69,4 @@ class XtremeCredentialsJsonTest {
         assertEquals("user", entries.getFirst().username());
         assertEquals("pass", entries.getFirst().password());
     }
+}
