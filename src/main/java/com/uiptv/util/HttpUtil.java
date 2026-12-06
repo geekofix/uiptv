@@ -63,13 +63,18 @@ public class HttpUtil {
     }
 
     public static HttpResult sendRequest(String url, Map<String, String> headers, String method, String body, RequestOptions options) throws IOException {
-        HttpUriRequestBase request = buildRequest(url, headers, method, body, options);
+        // Null options must behave exactly like the pre-options 0.1.11 call (defaults):
+        // the verify feature passes null when no custom timeouts apply, and the
+        // response handler below dereferences the options - a raw null crashed every
+        // such request with a NullPointerException before it could read the body.
+        RequestOptions effectiveOptions = options == null ? RequestOptions.defaults() : options;
+        HttpUriRequestBase request = buildRequest(url, headers, method, body, effectiveOptions);
         HttpClientContext context = HttpClientContext.create();
 
         return HTTP_CLIENT.execute(request, context, response -> {
             HttpEntity entity = response.getEntity();
             String responseBody = "";
-            if (options.readBody()) {
+            if (effectiveOptions.readBody()) {
                 responseBody = entity == null ? "" : EntityUtils.toString(entity);
             } else if (entity != null) {
                 EntityUtils.consumeQuietly(entity);
