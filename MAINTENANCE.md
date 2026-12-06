@@ -502,6 +502,22 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
     von Parametern durch bestehende Ketten müssen ALLE Übergabestellen null-sicher sein; (c) Ursachen-Anzeige
     (rootMessage + HTTP-Status-Logging) hätte diesen Bug in Minuten enthüllt — Diagnose-Logging zuerst einbauen.
 
+32. **Verify entschärft: Stream-Tests raus, Kaskade aus, Timeouts angepasst (14d1e4f3, Version 0.1.14, 2026-12):**
+    Nutzer-Entscheidung nach der Network-Error-Odyssee:
+    a) **Stream-Tests ENTFERNT/DEAKTIVIERT** (Checkbox im Verify-Dialog weg, immer „false“): Stream-Probes können Server
+    ins Rate-Limiting treiben UND liefern False Positives — viele Server spielen zuerst ein kurzes Intro-Video, ein
+    „erfolgreicher“ Streamtest beweist also nichts über echte Sender. WIEDER EINBAUEN (Code bleibt erhalten, nur
+    deaktiviert): AccountListUI.handleVerifyAccounts → `boolean withStreamTest = progressDialog.isStreamTestSelected();`
+    + `progressDialog.setStreamTestVisible(true);` statt der False-Stubs; ProgressDialog-Konstruktor: die drei
+    setVisible/setManaged(false)-Zeilen an der streamTestCheckBox entfernen. Test-Logik: AccountVerificationService.
+    testStalkerStream/testXtremeStream(+STREAM_TEST_*-Optionen) — unangetastet vorhanden.
+    b) **Server-Ausschluss-Kaskade DEAKTIVIERT:** markServerFailed ist ein dokumentierter No-Op — ein einzelner
+    (transienter) Fehler übersprang bisher ALLE weiteren Konten/Kombis desselben Servers (funktionsfähige Konten
+    wurden ungeprüft übersprungen). WIEDER EINBAUEN: in AccountVerificationService.markServerFailed die markierte Zeile
+    `failedServers.add(account.getUrl());` wieder aktivieren (isServerKnownFailed-Prüfungen laufen dann wieder).
+    c) **Timeouts:** Verify 10 s → 15 s (VERIFY_TIMEOUT_SECONDS); Default/Reload 30 s → 20 s (HttpUtil.
+    DEFAULT_TIMEOUT_SECONDS, per Property `uiptv.http.timeout.seconds` weiter übersteuerbar).
+
 ## Aktuell offene Punkte / ToDos
 
 - [x] Feature-Wunsch 1: Pin 1–5 mit Unterreitern im Account-Tab — umgesetzt in 0.1.12,
