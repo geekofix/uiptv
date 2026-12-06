@@ -237,7 +237,11 @@ public class XtremeParser {
                                                   boolean hasMoreCandidates, HttpUtil.RequestOptions options) throws IOException {
         HttpUtil.HttpResult response;
         try {
-            response = HttpUtil.sendRequest(buildPlayerApiUrl(baseUrl, account, action, extraParams), null, "GET", null, options);
+            String requestUrl = buildPlayerApiUrl(baseUrl, account, action, extraParams);
+            // Surface the exact request URL so broken base URLs or credentials are
+            // directly visible in the log instead of only 'network error'.
+            com.uiptv.util.AppLog.addInfoLog(XtremeParser.class, "Xtream request: " + requestUrl);
+            response = HttpUtil.sendRequest(requestUrl, null, "GET", null, options);
         } catch (Exception e) {
             throw toPlayerApiIOException(e);
         }
@@ -257,7 +261,7 @@ public class XtremeParser {
         return new IOException("Failed to call Xtream API: " + e.getMessage(), e);
     }
 
-    private static String buildPlayerApiUrl(String baseUrl, Account account, String action, Map<String, String> extraParams) {
+    static String buildPlayerApiUrl(String baseUrl, Account account, String action, Map<String, String> extraParams) {
         StringBuilder url = new StringBuilder(baseUrl)
                 .append("player_api.php")
                 .append("?username=").append(nullSafeEncode(account.getUsername()))
@@ -294,7 +298,7 @@ public class XtremeParser {
         return fromM3uPath;
     }
 
-    private static List<String> baseUrlCandidates(Account account) {
+    static List<String> baseUrlCandidates(Account account) {
         Set<String> candidates = new LinkedHashSet<>();
         if (account != null) {
             String fromM3uPath = normalizeBaseUrl(account.getM3u8Path());
