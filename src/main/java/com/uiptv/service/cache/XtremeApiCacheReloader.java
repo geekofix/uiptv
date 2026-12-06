@@ -139,7 +139,16 @@ public class XtremeApiCacheReloader extends AbstractAccountCacheReloader {
         Map<String, List<Channel>> channelsMap = new HashMap<>();
         int totalChannels = 0;
         int failedCategories = 0;
+        int requestIndex = 0;
         for (Category category : rawCategories) {
+            // Small pause between the per-category requests, mirroring the pause the
+            // account verification uses: panels rate-limit or block rapid request
+            // bursts with the same credentials, and this fallback fires one request
+            // per category (often dozens in a row).
+            if (requestIndex > 0) {
+                sleepQuietly(CATEGORY_FETCH_PAUSE_MS);
+            }
+            requestIndex++;
             try {
                 List<Channel> channels = XtremeParser.parseChannels(category.getCategoryId(), account);
                 if (!channels.isEmpty()) {
@@ -213,6 +222,16 @@ public class XtremeApiCacheReloader extends AbstractAccountCacheReloader {
     }
 
     private record ChannelGrouping(Map<String, List<Channel>> matchedByCategory, List<Channel> orphaned) {
+    }
+
+    private static final long CATEGORY_FETCH_PAUSE_MS = 300;
+
+    private static void sleepQuietly(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private static String describeFailure(Exception e) {

@@ -90,7 +90,7 @@ public class XtremeParser {
             extraParams.put(PARAM_CATEGORY_ID, categoryId);
             return doParseChannels(fetchPlayerApi(account, getChannelListAction(account.getAction()), extraParams), account);
         } catch (IOException e) {
-            throw new UncheckedIOException("Unable to load Xtreme channels", e);
+            throw new UncheckedIOException("Unable to load Xtreme channels: " + rootMessage(e), e);
         }
     }
 
@@ -98,7 +98,7 @@ public class XtremeParser {
         try {
             return doParseChannels(fetchPlayerApi(account, getChannelListAction(account.getAction()), null), account);
         } catch (IOException e) {
-            throw new UncheckedIOException("Unable to load all Xtreme channels", e);
+            throw new UncheckedIOException("Unable to load all Xtreme channels: " + rootMessage(e), e);
         }
     }
 
