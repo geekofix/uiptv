@@ -467,6 +467,16 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
     Bestandskonten heilen damit automatisch und bleibend (nächster save persistiert); Username-Format wieder wie im
     Original: Username = nur Username, Password = nur Passwort. Verify-/Gruppierungs-Features bleiben unverändert.
     Unit-Tests: repairLegacyCombinedUsernameSplitsUserPass, parseRepairsLegacyCombinedEntryUsername.
+    **Teil b) Reload/Import mit kaputten Request-URLs (34e063db):** trotz a) blieb „Network error“ beim Reload — zwei weitere Ursachen,
+    per Vergleich mit dem ORIGINAL (origin/main = Upstream) bestätigt: 1) Xtream-Konten speichern die VOLLSTÄNDIGE get.php-URL
+    (inkl. Query) als Konto-URL; die Player-API-Basis-Strippung entfernte nur „player_api.php“, NICHT aber „get.php?username=…&password=…“
+    → jede Reload-Anfrage lief auf „…get.php?username=…/player_api.php?username=…“ → Network error (Verify nutzt andere Account-Objekte,
+    deshalb lief es dort). Fix: normalizeBaseUrl (ui.XtremeParser) stript jetzt auch get.php — heilt ALLE Bestandskonten unabhängig
+    vom URL-Inhalt. 2) Der Xtream-Parser zog Credentials aus losen Label-Regexes, die den Rest des Query-Strings verschluckten
+    (Original hat dieselbe Schwäche!); jetzt werden get.php-Query-Parameter VOR den Labels ausgewertet (inkl. Splitting von
+    username=USER:PASS), Label-Regexes stoppen an „&“, unlabeled „user:pass“-Tokens werden gesplittet, M3U-Konvertierung splittet
+    den kombinierten Username-Parameter. Verhalten damit wie im Original (Username nur Username, Passwort nur Passwort,
+    Basis + getrennte Credentials) — nur robuster gegenüber get.php-Links im Xtream-Modus.
 
 ## Aktuell offene Punkte / ToDos
 
