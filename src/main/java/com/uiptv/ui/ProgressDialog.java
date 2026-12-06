@@ -92,7 +92,13 @@ public class ProgressDialog extends Stage {
         delayDropdown.setItems(FXCollections.observableArrayList("1 sec", "5 secs", "10 secs", "30 secs", "1 min", "10 mins", "30 mins"));
         delayDropdown.setValue("10 secs");
         streamTestCheckBox.setText(I18n.tr("verifyStreamTestCheckbox"));
-        streamTestCheckBox.setSelected(true);
+        // Stream tests disabled by default (user decision): probing a stream can cause
+        // server-side rate limiting and false positives (many servers play a short
+        // intro video first, so a 'working' stream test proves nothing about real
+        // channels). Call setStreamTestVisible(true) to re-enable the option.
+        streamTestCheckBox.setSelected(false);
+        streamTestCheckBox.setVisible(false);
+        streamTestCheckBox.setManaged(false);
 
         // Pause Widget
         Circle clockFace = new Circle(12);

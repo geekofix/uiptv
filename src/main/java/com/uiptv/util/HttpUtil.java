@@ -38,7 +38,9 @@ public class HttpUtil {
     public static final int STATUS_OK = 200;
     public static final int STATUS_NOT_ACCEPTABLE = 406;
 
-    private static final int DEFAULT_TIMEOUT_SECONDS = Integer.getInteger("uiptv.http.timeout.seconds", 30);
+    // 20s per user decision (was 30s): slow servers are undesirable anyway and
+    // 20s still leaves plenty of headroom for larger category/channel responses.
+    private static final int DEFAULT_TIMEOUT_SECONDS = Integer.getInteger("uiptv.http.timeout.seconds", 20);
     private static final int CONNECT_TIMEOUT_SECONDS = Integer.getInteger("uiptv.http.connect.timeout.seconds", DEFAULT_TIMEOUT_SECONDS);
     private static final int CONNECTION_REQUEST_TIMEOUT_SECONDS = Integer.getInteger("uiptv.http.connection.request.timeout.seconds", DEFAULT_TIMEOUT_SECONDS);
     private static final int RESPONSE_TIMEOUT_SECONDS = Integer.getInteger("uiptv.http.response.timeout.seconds", DEFAULT_TIMEOUT_SECONDS);

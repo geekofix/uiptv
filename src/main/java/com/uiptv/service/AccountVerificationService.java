@@ -32,7 +32,8 @@ import java.util.Set;
 import static com.uiptv.model.Account.AccountAction.itv;
 
 public class AccountVerificationService {
-    private static final int VERIFY_TIMEOUT_SECONDS = 10;
+    // 15s per user decision: 10s produced false timeouts on slower-but-working servers.
+    private static final int VERIFY_TIMEOUT_SECONDS = 15;
     private static final int STREAM_TEST_CONNECT_TIMEOUT_SECONDS = 6;
     private static final int STREAM_TEST_RESPONSE_TIMEOUT_SECONDS = 5;
     private static final int STREAM_TEST_READ_BYTES = 2048;
@@ -337,9 +338,12 @@ public class AccountVerificationService {
     }
 
     private synchronized void markServerFailed(Account account) {
-        if (!isServerKnownFailed(account)) {
-            failedServers.add(account.getUrl());
-        }
+        // DISABLED by user decision: the server-exclusion cascade marked a server as
+        // failed after a single (possibly transient) error and then SKIPPED all
+        // remaining accounts and credentials on that server - working accounts were
+        // silently not verified. To re-enable the cascade, restore:
+        //   if (!isServerKnownFailed(account)) { failedServers.add(account.getUrl()); }
+        // (isServerKnownFailed then resumes skipping subsequent checks for that server.)
     }
 
     private String resolveXtreamStatus(JSONObject userInfo) {

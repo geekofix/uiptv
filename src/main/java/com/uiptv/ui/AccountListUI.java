@@ -724,7 +724,12 @@ public class AccountListUI extends HBox {
         progressDialog.show();
 
         AtomicBoolean stopRequested = new AtomicBoolean(false);
-        boolean withStreamTest = progressDialog.isStreamTestSelected();
+        // Stream tests removed per user decision (rate-limit risk + false positives
+        // via intro videos); the checkbox stays hidden. To re-enable, restore
+        //   boolean withStreamTest = progressDialog.isStreamTestSelected();
+        // and call progressDialog.setStreamTestVisible(true).
+        boolean withStreamTest = false;
+        progressDialog.setStreamTestVisible(false);
 
         progressDialog.setOnDeleteSelectedAccounts(accountsToDelete ->
                 deleteVerifiedAccounts(accountsToDelete, progressDialog, stopRequested));
