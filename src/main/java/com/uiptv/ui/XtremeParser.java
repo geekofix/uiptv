@@ -80,7 +80,7 @@ public class XtremeParser {
         try {
             return doParseCategories(fetchPlayerApi(account, getCategoryAction(account.getAction()), null));
         } catch (IOException e) {
-            throw new UncheckedIOException("Unable to load Xtreme categories", e);
+            throw new UncheckedIOException("Unable to load Xtreme categories: " + rootMessage(e), e);
         }
     }
 
@@ -248,10 +248,21 @@ public class XtremeParser {
         if (isSuccessfulPlayerApiResponse(response)) {
             return response.body();
         }
+        com.uiptv.util.AppLog.addWarningLog(XtremeParser.class,
+                "Xtream response HTTP " + response.statusCode() + " for " + baseUrl + "player_api.php action=" + action);
         if (response.statusCode() == 404 && hasMoreCandidates) {
             return null;
         }
         throw new IOException("Xtream API request failed with HTTP " + response.statusCode());
+    }
+
+    private static String rootMessage(Throwable throwable) {
+        Throwable cause = throwable;
+        while (cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        String message = cause.getMessage();
+        return message != null && !message.isBlank() ? message : cause.getClass().getSimpleName();
     }
 
     private static IOException toPlayerApiIOException(Exception e) {
