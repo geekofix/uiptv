@@ -485,8 +485,22 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
     limitieren zwei sofortige Abfragen mit denselben Zugangsdaten (Rate-Limiting) → Kategorien-Request scheiterte.
     Fix: Aufruf entfernt — der Reload schickt exakt die Requests wie 0.1.11. Konto-Infos werden weiterhin aktualisiert
     beim Öffnen eines Kontos in Settings (refreshAccountInfoAsync) und beim Verify. LEHRE: scheinbar „identischer“ Code
-    kann durch NUR EINEN zustätzlichen Request in der Sequenz anderes Laufzeitverhalten zeigen — A/B-Tests des Nutzers
-    beats statischer Diff.
+    kann durch NUR EINEN zusätzlichen Request in der Sequenz anderes Laufzeitverhalten zeigen — A/B-Tests des Nutzers
+    beats statischer Diff. KORREKTUR: Die Refresh-Account-Info-Theorie war NICHT die (Haupt-)Ursache — der echte Killer
+    war Eintrag 31 (NPE), siehe dort.
+
+31. **DER Reload-Killer: NPE bei null-Request-Options (357b5a04, Version 0.1.14, 2026-12):** Nutzer-Log-Beweis: „Cannot invoke
+    HttpUtil$RequestOptions.readBody() because options is null“ — jede Xtream-Kanal-Abfrage (Global Lookup + ALLE Kategorie-
+    Fetches) crashte mit NPE, BEVOR die Serverantwort gelesen wurde. Ursache: Das Verify-Feature führte einen Options-
+    Parameter durch die Xtream-Request-Kette; ohne eigene Timeouts wird null durchgereicht, und HttpUtil.sendRequest
+    dereferenzierte options im Response-Handler ungeschützt (nur buildRequest hatte einen null-Guard). 0.1.11 hatte den
+    Parameter nicht (4-arg sendRequest → defaults). Erklärung für das verwirrende Bild: Kategorien kamen aus dem CACHE
+    (kein Netz-Request, deshalb „93 Categories“ ok), der ERSTE echte Request (Global Lookup) knallte — Verify selbst war
+    nie betroffen (übergibt immer eigene 10-s-Options). Fix: null-Guard in HttpUtil.sendRequest → RequestOptions.defaults()
+    — die GANZE Bugklasse ist damit für alle Aufrufer beseitigt. LEHREN: (a) „byte-identischer Diff“-Aussagen sind wertlos,
+    wenn man den Laufzeit-Beweis des Nutzers ignoriert — Nutzer-Log SOFORT auswerten statt Theorien; (b) beim Nachrüsten
+    von Parametern durch bestehende Ketten müssen ALLE Übergabestellen null-sicher sein; (c) Ursachen-Anzeige
+    (rootMessage + HTTP-Status-Logging) hätte diesen Bug in Minuten enthüllt — Diagnose-Logging zuerst einbauen.
 
 ## Aktuell offene Punkte / ToDos
 
