@@ -456,6 +456,18 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
     Einträge). Kern: ContentSearchService, CategoryDb.findAccountIdsWithCategoryTitle, ChannelDb.findAccountIdsWithChannelName,
     SearchableFilterableTableView.startContentSearch.
 
+30. **BUGFIX Legacy „username:password“ in Xtream-Username (Version 0.1.14, 2026-12):** Nutzer-Report: Xtream-Importe
+    liefen auf „Network error“; im Account stand unter Username „user:pass“ statt nur „user“. Ursache: Ältere Fork-
+    Versionen (vor der XtremeCredentialsJson-Umstellung) speicherten die Kombination im Username-Feld; diese alten
+    Konten blieben bestehen, und NEUE gruppierte Importe mergen per Host-Name in genau diese kaputten Konten — der
+    kombinierte Username wurde also übernommen und hielt sich ewig. Fix (681f1f7b): Heilung beim LESEN und SPEICHERN —
+    XtremeCredentialsJson.parse repariert jeden Entry, AccountService.applySessionToken (läuft bei jedem
+    getById/getAll) und sanitizeXtremeCredentials (jeder save) splitten den Account-Username, wenn der Teil nach dem
+    LETZTEN Doppelpunkt exakt dem Passwort entspricht (keine False Positives bei normalen Usernamen). Kaputte
+    Bestandskonten heilen damit automatisch und bleibend (nächster save persistiert); Username-Format wieder wie im
+    Original: Username = nur Username, Password = nur Passwort. Verify-/Gruppierungs-Features bleiben unverändert.
+    Unit-Tests: repairLegacyCombinedUsernameSplitsUserPass, parseRepairsLegacyCombinedEntryUsername.
+
 ## Aktuell offene Punkte / ToDos
 
 - [x] Feature-Wunsch 1: Pin 1–5 mit Unterreitern im Account-Tab — umgesetzt in 0.1.12,
