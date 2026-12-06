@@ -321,6 +321,13 @@ public class XtremeParser {
         if (playerApiIndex >= 0) {
             trimmed = trimmed.substring(0, playerApiIndex);
         }
+        // Accounts may store the full playlist link (get.php?username=...&password=...)
+        // as their URL; the player API base is only the server root, so strip the
+        // playlist path too - otherwise every player_api call 404s with network errors.
+        int getPhpIndex = trimmed.toLowerCase().indexOf("get.php");
+        if (getPhpIndex >= 0) {
+            trimmed = trimmed.substring(0, getPhpIndex);
+        }
         if (!trimmed.endsWith("/")) {
             trimmed += "/";
         }

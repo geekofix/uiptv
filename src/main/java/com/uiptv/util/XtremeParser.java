@@ -25,8 +25,8 @@ import static com.uiptv.util.UiptUtils.replaceAllNonPrintableChars;
  */
 public class XtremeParser implements AccountParser {
     private static final Pattern URL_PATTERN = Pattern.compile("(https?://\\S+)");
-    private static final Pattern LABELED_USER = Pattern.compile("(?i)\\b(user|username|u|name|id)\\b\\s*[:=]?\\s*(\\S+)");
-    private static final Pattern LABELED_PASS = Pattern.compile("(?i)\\b(pass(word)?|p|pw)\\b\\s*[:=]?\\s*(\\S+)");
+    private static final Pattern LABELED_USER = Pattern.compile("(?i)\\b(user|username|u|name|id)\\b\\s*[:=]?\\s*([^&\\s]+)");
+    private static final Pattern LABELED_PASS = Pattern.compile("(?i)\\b(pass(word)?|p|pw)\\b\\s*[:=]?\\s*([^&\\s]+)");
 
     private final Function<String, Account> accountProvider;
     private final Consumer<Account> accountSaver;
@@ -97,6 +97,10 @@ public class XtremeParser implements AccountParser {
     }
 
     private Credentials extractCredentials(String joinedBlock, String url) {
+        Credentials fromGetPhpUrl = extractCredentialsFromGetPhpUrl(url);
+        if (fromGetPhpUrl != null && fromGetPhpUrl.isComplete()) {
+            return fromGetPhpUrl;
+        }
         String username = extractFirstMatch(LABELED_USER, joinedBlock, 2);
         String password = extractFirstMatch(LABELED_PASS, joinedBlock, 3);
         if (username != null && password != null) {
@@ -109,7 +113,51 @@ public class XtremeParser implements AccountParser {
         if (password == null && !unlabeled.isEmpty()) {
             password = unlabeled.remove(0);
         }
-        return new Credentials(username, password);
+        return splitCombinedUsername(new Credentials(username, password));
+    }
+
+    /**
+     * get.php playlist links carry the credentials in their query parameters.
+     * Prefer those over the loose label patterns, which would otherwise swallow
+     * the rest of the query string. Some providers combine both credentials in
+     * the username parameter ("username=USER:PASS&password=PASS") - split that
+     * back into plain username and password.
+     */
+    private Credentials extractCredentialsFromGetPhpUrl(String url) {
+        if (url == null || !url.toLowerCase().contains("get.php")) {
+            return null;
+        }
+        String username = UiptUtils.getUserNameFromUrl(url);
+        String password = UiptUtils.getPasswordNameFromUrl(url);
+        if (isBlank(username) || username.equals(url)) {
+            return null;
+        }
+        return splitCombinedUsername(new Credentials(username, password));
+    }
+
+    /**
+     * Splits a combined "USER:PASS" username into separate parts when the password
+     * is missing or matches the part after the last colon.
+     */
+    private Credentials splitCombinedUsername(Credentials credentials) {
+        String username = credentials.username();
+        String password = credentials.password();
+        if (isBlank(username)) {
+            return credentials;
+        }
+        int colonIndex = username.lastIndexOf(':');
+        if (colonIndex <= 0 || colonIndex >= username.length() - 1) {
+            return credentials;
+        }
+        String user = username.substring(0, colonIndex);
+        String pass = username.substring(colonIndex + 1);
+        if (isBlank(password)) {
+            return new Credentials(user, pass);
+        }
+        if (password.equals(pass)) {
+            return new Credentials(user, pass);
+        }
+        return credentials;
     }
 
     private String extractFirstMatch(Pattern pattern, String text, int group) {

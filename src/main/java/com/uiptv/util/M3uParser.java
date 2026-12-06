@@ -61,6 +61,12 @@ public class M3uParser implements AccountParser {
                     accountType = AccountType.XTREME_API;
                     username = getUserNameFromUrl(potentialUrl);
                     password = getPasswordNameFromUrl(potentialUrl);
+                    // Some providers combine both credentials in the username
+                    // parameter ("username=USER:PASS&password=PASS") - store them
+                    // separately like the original app did.
+                    if (isNotBlank(username) && isNotBlank(password) && username.endsWith(":" + password)) {
+                        username = username.substring(0, username.lastIndexOf(':'));
+                    }
                     m3uPlayLIstUrl = potentialUrl.split("get.php?")[0];
                 }
                 parsedPlaylists.add(new ParsedPlaylist(m3uPlayLIstUrl, username, password, accountType));
