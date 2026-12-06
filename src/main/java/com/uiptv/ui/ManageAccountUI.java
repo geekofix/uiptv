@@ -368,10 +368,12 @@ public class ManageAccountUI extends VBox {
     }
 
     private static String xtremeCredentialDisplayKey(XtremeCredentialsJson.Entry entry) {
-        if (entry == null || isBlank(entry.username()) || isBlank(entry.password())) {
+        if (entry == null || isBlank(entry.username())) {
             return null;
         }
-        return entry.username() + ":" + entry.password();
+        // Show ONLY the username in the account form, exactly like the original
+        // app did - never the combined "username:password" string.
+        return entry.username();
     }
 
     private void refreshXtremeUsernameItems() {
