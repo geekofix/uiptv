@@ -24,7 +24,12 @@ import static com.uiptv.util.StringUtils.isNotBlank;
 public class XtremeApiCacheReloader extends AbstractAccountCacheReloader {
     @Override
     public void reloadCache(Account account, LoggerCallback logger) {
-        XtremeParser.refreshAccountInfo(account);
+        // NO extra player_api call before the reload, exactly like the 0.1.11
+        // original: Xtream panels rate-limit or block back-to-back requests with
+        // the same credentials, so the account-info refresh (which fires its own
+        // request) made the immediately following categories request fail with
+        // network errors. Account info is refreshed when an account is opened in
+        // the settings (ManageAccountUI.refreshAccountInfoAsync) or during verify.
         if (isVodOrSeriesAction(account)) {
             reloadVodOrSeriesCategories(account, logger);
             return;
