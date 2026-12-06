@@ -1299,9 +1299,11 @@ public class ReloadCachePopup extends VBox {
             return null;
         }
         String trimmed = message.trim();
-        if (trimmed.startsWith(GLOBAL_XTREME_CHANNEL_LOOKUP_FAILED)) {
-            return I18n.tr("reloadLiveTvGlobalCallFailedForXtreme");
-        }
+        // NOTE: a failed global Xtreme channel lookup is NOT a critical failure - the
+        // reloader falls back to fetching channels per category by design. Treating it
+        // as a global failure made servers without the global lookup get marked BAD
+        // (or prompt/auto-decided Mark Bad & Next) although the fallback would have
+        // loaded everything fine.
         if (trimmed.startsWith(GLOBAL_STALKER_GET_ALL_CHANNELS_FAILED)) {
             return I18n.tr("reloadLiveTvGetAllChannelsFailedForStalker");
         }
