@@ -36,7 +36,7 @@ public final class XtremeCredentialsJson {
                     String password = obj.optString(KEY_PASSWORD, "");
                     boolean isDefault = obj.optBoolean(KEY_DEFAULT, false);
                     if (isNotBlank(username) && isNotBlank(password)) {
-                        entries.add(new Entry(username, password, isDefault));
+                        entries.add(repairLegacyCombinedUsername(new Entry(username, password, isDefault)));
                     }
                 }
             }
@@ -44,6 +44,40 @@ public final class XtremeCredentialsJson {
         } catch (Exception _) {
             return new ArrayList<>();
         }
+    }
+
+    /**
+     * Older fork versions stored the combined "username:password" string in the
+     * username of an entry (and in Account.username), which broke all Xtream API
+     * calls with network/auth errors. Split it back whenever the part after the
+     * last colon equals the password.
+     */
+    public static Entry repairLegacyCombinedUsername(Entry entry) {
+        if (entry == null) {
+            return null;
+        }
+        String username = entry.username();
+        String password = entry.password();
+        int colonIndex = username == null ? -1 : username.lastIndexOf(':');
+        if (colonIndex > 0 && colonIndex < username.length() - 1
+                && password != null && password.equals(username.substring(colonIndex + 1))) {
+            return new Entry(username.substring(0, colonIndex), password, entry.isDefault());
+        }
+        return entry;
+    }
+
+    /**
+     * Repairs an account-level username that still contains the legacy
+     * combined "username:password" format. Returns the plain username, or the
+     * original value when no repair is necessary.
+     */
+    public static String repairLegacyCombinedUsername(String username, String password) {
+        int colonIndex = username == null ? -1 : username.lastIndexOf(':');
+        if (colonIndex > 0 && colonIndex < username.length() - 1
+                && password != null && password.equals(username.substring(colonIndex + 1))) {
+            return username.substring(0, colonIndex);
+        }
+        return username;
     }
 
     public static List<Entry> normalize(List<Entry> entries, String defaultUsername) {

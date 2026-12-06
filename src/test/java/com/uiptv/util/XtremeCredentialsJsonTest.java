@@ -8,6 +8,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class XtremeCredentialsJsonTest {
 
@@ -52,3 +53,20 @@ class XtremeCredentialsJsonTest {
         assertFalse(defaultEntry.username().isBlank());
     }
 }
+
+    @org.junit.jupiter.api.Test
+    void repairLegacyCombinedUsernameSplitsUserPass() {
+        assertEquals("user", XtremeCredentialsJson.repairLegacyCombinedUsername("user:pass", "pass"));
+        assertEquals("user", XtremeCredentialsJson.repairLegacyCombinedUsername("user", "pass"));
+        assertEquals("user:pass", XtremeCredentialsJson.repairLegacyCombinedUsername("user:pass", "other"));
+        assertNull(XtremeCredentialsJson.repairLegacyCombinedUsername(null, "pass"));
+    }
+
+    @org.junit.jupiter.api.Test
+    void parseRepairsLegacyCombinedEntryUsername() {
+        String json = "[{\"username\":\"user:pass\",\"password\":\"pass\",\"default\":true}]";
+        List<XtremeCredentialsJson.Entry> entries = XtremeCredentialsJson.parse(json);
+        assertEquals(1, entries.size());
+        assertEquals("user", entries.getFirst().username());
+        assertEquals("pass", entries.getFirst().password());
+    }

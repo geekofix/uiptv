@@ -130,7 +130,11 @@ public class AccountService {
     }
 
     private void applySessionToken(Account account) {
-        if (account == null || isNotBlank(account.getToken())) {
+        if (account == null) {
+            return;
+        }
+        repairLegacyXtremeUsername(account);
+        if (isNotBlank(account.getToken())) {
             return;
         }
         String key = getSessionAccountKey(account);
@@ -229,6 +233,7 @@ public class AccountService {
         if (account.getType() != XTREME_API) {
             return;
         }
+        repairLegacyXtremeUsername(account);
         String username = account.getUsername();
         String password = account.getPassword();
         List<XtremeCredentialsJson.Entry> entries = XtremeCredentialsJson.parse(account.getXtremeCredentialsJson());
@@ -245,6 +250,18 @@ public class AccountService {
             account.setPassword(defaultEntry.password());
         }
         account.setXtremeCredentialsJson(XtremeCredentialsJson.toJson(normalized));
+    }
+
+    /**
+     * Heals accounts written by older fork versions that stored the combined
+     * "username:password" string in the username field, which broke every
+     * Xtream API call. Runs on every read and every save.
+     */
+    private void repairLegacyXtremeUsername(Account account) {
+        if (account.getType() == null || !account.getType().equals(XTREME_API)) {
+            return;
+        }
+        account.setUsername(XtremeCredentialsJson.repairLegacyCombinedUsername(account.getUsername(), account.getPassword()));
     }
 
     private static class SingletonHelper {
