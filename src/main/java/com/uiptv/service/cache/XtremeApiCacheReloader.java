@@ -174,6 +174,13 @@ public class XtremeApiCacheReloader extends AbstractAccountCacheReloader {
                             + " consecutive failed requests (" + lastFailureReason + ").");
                     break;
                 }
+                // A connection-level failure means the whole server is unreachable -
+                // not a per-category problem. Trying more categories is pointless.
+                if (isConnectionLevelFailure(lastFailureReason)) {
+                    log(logger, "Server unreachable (" + lastFailureReason
+                            + ") - aborting the category fetch immediately.");
+                    break;
+                }
             }
         }
         return new CategoryFetchResult(channelsMap, totalChannels, failedCategories);
@@ -244,6 +251,16 @@ public class XtremeApiCacheReloader extends AbstractAccountCacheReloader {
 
     private static long categoryFetchPauseMs(int consecutiveFailures) {
         return Math.min(CATEGORY_FETCH_PAUSE_MS * (consecutiveFailures + 1L), MAX_CATEGORY_FETCH_PAUSE_MS);
+    }
+
+    private static boolean isConnectionLevelFailure(String reason) {
+        String lower = reason == null ? "" : reason.toLowerCase();
+        return lower.contains("connect timed out")
+                || lower.contains("connect failed")
+                || lower.contains("connection refused")
+                || lower.contains("no route to host")
+                || lower.contains("unknownhost")
+                || lower.contains("unknown host");
     }
 
     private static void sleepQuietly(long millis) {
