@@ -537,6 +537,15 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
     die Liste dient dann nur als Abfrageplan. CORE: XtremeApiCacheReloader.fetchChannelsByCategory, isConnectionLevelFailure,
     categoryFetchPauseMs.
 
+35. **Rückbau: 0.1.11-Entscheidungsdialog bei Global-Lookup-Fehler WIEDER HERGESTELLT (0ad41c8b, Version 0.1.14, 2026-12):**
+    Nutzer-Report (zutreffend): In 0.1.11 öffnete der Global-Lookup-Fehlschlag SOFORT den Entscheidungsdialog — „Mark Bad &
+    Next“ beendete das Konto ohne JEDE Kategorie-Abfrage, nur „Carry On“ startete den Kategorie-Fallback. Mein Entfernen
+    des Triggers (ee34c37a) ließ den Fallback stattdessen erst 5 Kategorien gegen 404 rennen, bevor der Abbruch kam — ein
+    spürbarer Verhaltensunterschied zu 0.1.11. Der Trigger ist exakt wiederhergestellt; der „Carry On“-Pfad behält die
+    Abbruch-Verbesserungen (5-in-Folge-Budget, Backoff, Sofortabbruch bei Verbindungsfehlern). Wichtig fürs Verständnis:
+    Konten mit M3U→Xtream-Konvertierung von Panels ohne get_live_streams-Unterstützung (nur get.php) scheitern IMMER am
+    Xtream-Reload — solche Anbieter besser als M3U-Typ importieren (Konvertier-Haken weg) oder im Dialog Mark Bad wählen.
+
 ## Aktuell offene Punkte / ToDos
 
 - [x] Feature-Wunsch 1: Pin 1–5 mit Unterreitern im Account-Tab — umgesetzt in 0.1.12,
