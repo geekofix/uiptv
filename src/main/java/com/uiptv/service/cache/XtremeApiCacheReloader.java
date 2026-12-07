@@ -140,6 +140,7 @@ public class XtremeApiCacheReloader extends AbstractAccountCacheReloader {
         int totalChannels = 0;
         int failedCategories = 0;
         int requestIndex = 0;
+        int consecutiveFailures = 0;
         for (Category category : rawCategories) {
             // Small pause between the per-category requests, mirroring the pause the
             // account verification uses: panels rate-limit or block rapid request
@@ -151,6 +152,7 @@ public class XtremeApiCacheReloader extends AbstractAccountCacheReloader {
             requestIndex++;
             try {
                 List<Channel> channels = XtremeParser.parseChannels(category.getCategoryId(), account);
+                consecutiveFailures = 0;
                 if (!channels.isEmpty()) {
                     String canonicalCategoryId = canonicalCategoryId(category.getCategoryId(), categoryNormalization.canonicalCategoryIdByOriginalId());
                     List<Channel> mergedChannels = mergeChannelsCaseInsensitive(channelsMap.get(canonicalCategoryId), channels);
@@ -159,7 +161,16 @@ public class XtremeApiCacheReloader extends AbstractAccountCacheReloader {
                 }
             } catch (Exception e) {
                 failedCategories++;
+                consecutiveFailures++;
                 log(logger, "Category fetch failed (" + category.getTitle() + "): " + describeFailure(e));
+                // Panels that do not serve channels per category answer every request
+                // with the same error (e.g. HTTP 404). Fetching all remaining categories
+                // one by one then wastes minutes and hammers the server for nothing.
+                if (consecutiveFailures >= MAX_CONSECUTIVE_CATEGORY_FAILURES) {
+                    log(logger, "Aborting the category fetch after " + consecutiveFailures
+                            + " consecutive failed requests - the server does not serve channels per category.");
+                    break;
+                }
             }
         }
         return new CategoryFetchResult(channelsMap, totalChannels, failedCategories);
@@ -225,6 +236,7 @@ public class XtremeApiCacheReloader extends AbstractAccountCacheReloader {
     }
 
     private static final long CATEGORY_FETCH_PAUSE_MS = 300;
+    private static final int MAX_CONSECUTIVE_CATEGORY_FAILURES = 5;
 
     private static void sleepQuietly(long millis) {
         try {
