@@ -1299,11 +1299,15 @@ public class ReloadCachePopup extends VBox {
             return null;
         }
         String trimmed = message.trim();
-        // NOTE: a failed global Xtreme channel lookup is NOT a critical failure - the
-        // reloader falls back to fetching channels per category by design. Treating it
-        // as a global failure made servers without the global lookup get marked BAD
-        // (or prompt/auto-decided Mark Bad & Next) although the fallback would have
-        // loaded everything fine.
+        // Restored 0.1.11 behavior per user decision: a failed global Xtreme channel
+        // lookup opens the decision dialog immediately (Mark Bad & Next / Carry On /
+        // Stop All). Mark Bad finishes the account without any category requests;
+        // Carry On runs the per-category fallback, which aborts early when the server
+        // keeps failing (5 consecutive failures with backoff, immediate abort on
+        // connection-level failures).
+        if (trimmed.startsWith(GLOBAL_XTREME_CHANNEL_LOOKUP_FAILED)) {
+            return I18n.tr("reloadLiveTvGlobalCallFailedForXtreme");
+        }
         if (trimmed.startsWith(GLOBAL_STALKER_GET_ALL_CHANNELS_FAILED)) {
             return I18n.tr("reloadLiveTvGetAllChannelsFailedForStalker");
         }
