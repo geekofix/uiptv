@@ -141,13 +141,14 @@ public class XtremeApiCacheReloader extends AbstractAccountCacheReloader {
         int failedCategories = 0;
         int requestIndex = 0;
         int consecutiveFailures = 0;
+        String lastFailureReason = null;
         for (Category category : rawCategories) {
             // Small pause between the per-category requests, mirroring the pause the
             // account verification uses: panels rate-limit or block rapid request
-            // bursts with the same credentials, and this fallback fires one request
-            // per category (often dozens in a row).
+            // bursts with the same credentials. After failures the pause grows
+            // (backoff) so throttling or resetting servers get room to recover.
             if (requestIndex > 0) {
-                sleepQuietly(CATEGORY_FETCH_PAUSE_MS);
+                sleepQuietly(categoryFetchPauseMs(consecutiveFailures));
             }
             requestIndex++;
             try {
@@ -162,13 +163,15 @@ public class XtremeApiCacheReloader extends AbstractAccountCacheReloader {
             } catch (Exception e) {
                 failedCategories++;
                 consecutiveFailures++;
-                log(logger, "Category fetch failed (" + category.getTitle() + "): " + describeFailure(e));
-                // Panels that do not serve channels per category answer every request
-                // with the same error (e.g. HTTP 404). Fetching all remaining categories
-                // one by one then wastes minutes and hammers the server for nothing.
+                lastFailureReason = describeFailure(e);
+                log(logger, "Category fetch failed (" + category.getTitle() + "): " + lastFailureReason);
+                // Fetching every remaining category one by one wastes minutes and
+                // hammers the server for nothing when it keeps failing - be it a
+                // panel that does not serve channels per category (HTTP 404), a
+                // resetting/blocking server or an unreachable host (timeouts).
                 if (consecutiveFailures >= MAX_CONSECUTIVE_CATEGORY_FAILURES) {
                     log(logger, "Aborting the category fetch after " + consecutiveFailures
-                            + " consecutive failed requests - the server does not serve channels per category.");
+                            + " consecutive failed requests (" + lastFailureReason + ").");
                     break;
                 }
             }
@@ -236,7 +239,12 @@ public class XtremeApiCacheReloader extends AbstractAccountCacheReloader {
     }
 
     private static final long CATEGORY_FETCH_PAUSE_MS = 300;
+    private static final long MAX_CATEGORY_FETCH_PAUSE_MS = 3000;
     private static final int MAX_CONSECUTIVE_CATEGORY_FAILURES = 5;
+
+    private static long categoryFetchPauseMs(int consecutiveFailures) {
+        return Math.min(CATEGORY_FETCH_PAUSE_MS * (consecutiveFailures + 1L), MAX_CATEGORY_FETCH_PAUSE_MS);
+    }
 
     private static void sleepQuietly(long millis) {
         try {
