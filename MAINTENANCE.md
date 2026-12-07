@@ -526,6 +526,17 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
     verstreute Einzelfehler lösen den Abbruch NICHT aus. Der Lauf endet danach ehrlich als Fehler (Kanäle nicht ladbar),
     aber in Sekunden statt Minuten. Kern: XtremeApiCacheReloader.fetchChannelsByCategory (MAX_CONSECUTIVE_CATEGORY_FAILURES).
 
+34. **Fehlerursachen-gerechter Kategorie-Fallback (319157d3 + 09454004, Version 0.1.14, 2026-12):** Nutzer-Logs zeigten zwei
+    weitere Failure-Muster: a) „Connection reset“ (Server blockt/überlastet — Abbruchmeldung behauptete fälschlich „liefert
+    keine Kanäle pro Kategorie“) und b) „Connect to … failed / timed out“ (Server GANZ unerreichbar). Fixes: Die Abbruch-
+    meldung nennt jetzt die ECHTE Ursache; zwischen Fehlern wächst die Pause (Backoff 300 ms → max 3 s, gibt gedrosselten
+    Servern Erholungsraum); VERBINDUNGS-Fehler (connect timed out/failed, refused, unknown host, no route to host) brechen
+    SOFORT nach dem ersten Fehlschlag ab (Server-weites Problem, weitere Kategorie-Versuche sinnlos) — HTTP-Fehler (404 etc.,
+    potenziell kategorie-spezifisch) behalten das 5-in-Folge-Budget mit Reset bei Erfolg. Hinweis Nutzer-Frage: Die im Log
+    angezeigte Kategoriezahl („Live TV Categories: 470“) kann aus dem CACHE stammen, wenn der Server unerreichbar ist —
+    die Liste dient dann nur als Abfrageplan. CORE: XtremeApiCacheReloader.fetchChannelsByCategory, isConnectionLevelFailure,
+    categoryFetchPauseMs.
+
 ## Aktuell offene Punkte / ToDos
 
 - [x] Feature-Wunsch 1: Pin 1–5 mit Unterreitern im Account-Tab — umgesetzt in 0.1.12,
