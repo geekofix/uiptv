@@ -518,6 +518,14 @@ Nutzerdaten (Datenbank etc.) liegen unter `~/.config/uiptv` (bzw. `~/uiptv` je n
     c) **Timeouts:** Verify 10 s → 15 s (VERIFY_TIMEOUT_SECONDS); Default/Reload 30 s → 20 s (HttpUtil.
     DEFAULT_TIMEOUT_SECONDS, per Property `uiptv.http.timeout.seconds` weiter übersteuerbar).
 
+33. **Früh-Abbruch im Kategorie-Fallback (865c6c1a, Version 0.1.14, 2026-12):** Nutzer-Report: Bei manchen Panels scheitert
+    der Global Lookup UND jede einzelne Kategorie-Abfrage mit HTTP 404 (Panel liefert keine Kanäle pro Kategorie — z. B.
+    testaccounts.to, 114 Kategorien). Der Fallback lief trotzdem alle Kategorien einzeln ab (Minuten Zeitverlust +
+    114 sinnlose Requests). Fix: Nach 5 AUFEINANDERFOLGENDEN fehlgeschlagenen Kategorie-Fetches bricht die Schleife ab
+    (Log: „Aborting the category fetch after 5 consecutive failed requests …“); Erfolge setzen den Zähler zurück —
+    verstreute Einzelfehler lösen den Abbruch NICHT aus. Der Lauf endet danach ehrlich als Fehler (Kanäle nicht ladbar),
+    aber in Sekunden statt Minuten. Kern: XtremeApiCacheReloader.fetchChannelsByCategory (MAX_CONSECUTIVE_CATEGORY_FAILURES).
+
 ## Aktuell offene Punkte / ToDos
 
 - [x] Feature-Wunsch 1: Pin 1–5 mit Unterreitern im Account-Tab — umgesetzt in 0.1.12,
